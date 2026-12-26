@@ -15,6 +15,40 @@
 
   <canvas id="gameCanvas"></canvas>
 
+  <div id="billUpdateOverlay" class="bill-update-overlay hidden" role="status" aria-live="polite">
+    <div id="billUpdateDialog" class="bill-update-dialog">
+      <div class="bill-update-heading">
+        <span class="bill-update-spinner" aria-hidden="true"></span>
+        <span>Windows Update</span>
+      </div>
+      <div id="billUpdateMessage" class="bill-update-message">Updating Highway... 1%</div>
+      <div class="bill-update-track"><div id="billUpdateProgress" class="bill-update-progress"></div></div>
+      <div id="billUpdateNote" class="bill-update-note">Keep running while we install.</div>
+    </div>
+  </div>
+
+  <div id="billClippyPopups" class="bill-clippy-popups hidden" role="group" aria-label="Clippy pop-ups"></div>
+  <template id="billClippyTemplate">
+    <article class="bill-clippy-card bill-clippy-enter" role="dialog" aria-label="Clippy distraction">
+      <svg class="bill-clippy-art" viewBox="0 0 80 100" aria-hidden="true">
+        <path class="bill-clippy-shadow" d="M50 19 24 61c-9 14 13 28 23 13l22-36c12-20-17-41-32-21L11 57c-21 31 27 61 49 33l10-14" />
+        <path class="bill-clippy-metal" d="M50 19 24 61c-9 14 13 28 23 13l22-36c12-20-17-41-32-21L11 57c-21 31 27 61 49 33l10-14" />
+        <path class="bill-clippy-brow" d="M32 46l8 2m9 2 8-3" />
+        <circle class="bill-clippy-eye" cx="36" cy="53" r="3.1" />
+        <circle class="bill-clippy-eye" cx="52" cy="54" r="3.1" />
+        <circle class="bill-clippy-glint" cx="37" cy="52" r="0.9" />
+        <circle class="bill-clippy-glint" cx="53" cy="53" r="0.9" />
+      </svg>
+      <div class="bill-clippy-bubble">
+        <button class="bill-clippy-close" type="button" data-bill-clippy-dismiss aria-label="Close Clippy tip">×</button>
+        <p data-bill-clippy-message></p>
+        <div class="bill-clippy-actions">
+          <button class="bill-clippy-cancel" type="button" data-bill-clippy-dismiss>Cancel Pop-Up</button>
+        </div>
+      </div>
+    </article>
+  </template>
+
   <!-- ==================== TOP HUD ==================== -->
   <div id="hudOverlay" class="hidden">
     <div class="hud-inner">
@@ -55,7 +89,7 @@
     </div>
   </div>
 
-  <button id="devOptionsBtn" class="btn btn-slate btn-sm" style="position:fixed;bottom:14px;left:14px;z-index:35;opacity:0.9;" title="Toggle Dev Sidebar (H)">
+  <button id="devOptionsBtn" class="btn btn-slate btn-sm developer-entry" style="position:fixed;bottom:14px;left:14px;z-index:35;opacity:0.9;" title="Toggle Dev Sidebar (H)">
     &#9881; Dev [H]
   </button>
 
@@ -89,7 +123,7 @@
 
       <div class="row-2" style="margin-top:10px;">
         <button id="openShopFromStart" class="btn btn-indigo" type="button">&#128722; Shop</button>
-        <button id="openSettingsFromStart" class="btn btn-slate" type="button">&#9881; Studio</button>
+        <button id="openSettingsFromStart" class="btn btn-slate developer-entry" type="button">&#9881; Studio</button>
       </div>
 
       <div class="controls-grid">
@@ -97,7 +131,7 @@
         <div class="ctrl-box"><span>&uarr; / W / Space</span>Jump Barrier</div>
         <div class="ctrl-box"><span>&darr; / S</span>Slide Sign</div>
       </div>
-      <p style="font-size:11px;color:#94a3b8;margin-top:10px;">Press <strong>H</strong> anytime for left-side Dev sidebar</p>
+      <p class="developer-key-hint" style="font-size:11px;color:#94a3b8;margin-top:10px;">Press <strong>H</strong> anytime for left-side Dev sidebar</p>
     </div>
   </div>
 
@@ -108,7 +142,7 @@
       <div class="stack">
         <button id="resumeBtn" class="btn btn-play font-game" style="font-size:19px;padding:12px;">Resume</button>
         <button id="pauseSwapBtn" class="btn btn-indigo w-full">Swap Chaser (<span id="pauseChaserName">Default Police</span>)</button>
-        <button id="openSettingsFromPause" class="btn btn-slate w-full">Chaser &amp; Audio Studio</button>
+        <button id="openSettingsFromPause" class="btn btn-slate w-full developer-entry">Chaser &amp; Audio Studio</button>
         <button id="pauseRestartBtn" class="btn btn-slate w-full">Restart Run</button>
       </div>
     </div>
@@ -254,6 +288,9 @@
         <div class="dev-subtitle">Abilities</div>
         <div id="debugAbilityButtons" class="dev-button-list"></div>
         <div id="debugUltimateDetails" class="dev-summary"></div>
+        <div class="dev-subtitle">Game-over scene</div>
+        <div id="debugCutsceneDetails" class="dev-summary"></div>
+        <div id="debugCutsceneButtons" class="dev-button-list"></div>
         <div class="dev-subtitle">Latest audio result</div>
         <div id="debugVoiceStatus" class="dev-status">No voice tested yet.</div>
         <span id="voicePackBadge" class="status-chip chip-fallback">Voice Pack: Empty (Using Default)</span>
@@ -343,6 +380,7 @@
   <script src="officers/stephen_hawking.js" onerror="console.info('[Safe Fallback] stephen_hawking.js not found')"></script>
   <script src="officers/officer_hawking.js" onerror="console.info('[Safe Fallback] officer_hawking.js not found')"></script>
   <script src="officers/official_trump.js" onerror="console.info('[Safe Fallback] official_trump.js not found')"></script>
+  <script src="officers/officer_billgates.js" onerror="console.info('[Safe Fallback] officer_billgates.js not found')"></script>
   <script src="officers/officer_trump.js" onerror="console.info('[Safe Fallback] officer_trump.js not found')"></script>
   <script src="officers/officer_2.js" onerror="console.info('[Safe Fallback] officer_2.js not found')"></script>
   <script src="officers/officer_3.js" onerror="console.info('[Safe Fallback] officer_3.js not found')"></script>

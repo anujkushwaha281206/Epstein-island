@@ -5,6 +5,7 @@
  *********************************************************************/
 function resetRun() {
   stopAllCutscenes();
+  resetBillEffects();
   devCheatUsedThisRun = devHacks.godMode || devHacks.infiniteCoins || devHacks.timeScale !== 1;
   score = 0;
   distance = 0;
@@ -193,8 +194,9 @@ function mashBreakFree() {
   if (escapeProgress >= 100) grantEscape("Bonked them! Keep running!");
 }
 
-function triggerGameOver(caughtReason) {
+function triggerGameOver(caughtReason, cutsceneVariant) {
   gameState = STATE.GAME_OVER;
+  resetBillEffects();
   SoundFX.caught();
   VoiceFX.play("caught");
   miniEventScreen.classList.add("hidden");
@@ -244,7 +246,8 @@ function triggerGameOver(caughtReason) {
     updateAllChaserPreviews();
     active.startCutscene(active, {
       drawChaserAvatar,
-      isGameOver: () => gameState === STATE.GAME_OVER
+      isGameOver: () => gameState === STATE.GAME_OVER,
+      cutsceneVariant
     });
     return;
   }

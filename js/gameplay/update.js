@@ -147,7 +147,253 @@ function updateGuardAI(dt) {
   guard.visualLane += (guard.lane - guard.visualLane) * Math.min(1, dt * 11);
 }
 
+function syncBillEffectOverlays() {
+  const updateOverlay = document.getElementById("billUpdateOverlay");
+  const updateDialog = document.getElementById("billUpdateDialog");
+  const updateMessage = document.getElementById("billUpdateMessage");
+  const updateProgress = document.getElementById("billUpdateProgress");
+  const updateNote = document.getElementById("billUpdateNote");
+  const showUpdate = billEffects.updateActive || billEffects.updateDoneTimer > 0;
+  if (updateOverlay) updateOverlay.classList.toggle("hidden", !showUpdate);
+  if (updateDialog) {
+    updateDialog.classList.toggle("bill-update-complete", !billEffects.updateActive && billEffects.updateDoneTimer > 0);
+    updateDialog.classList.toggle("bill-update-climax", billEffects.updateFreezeTimer > 0);
+    if (billEffects.updateJitterTimer <= 0) updateDialog.classList.remove("bill-update-jitter");
+  }
+  if (updateMessage) {
+    updateMessage.textContent = billEffects.updateDoneTimer > 0
+      ? "100% - DONE!"
+      : `Updating Highway... ${Math.floor(billEffects.updateProgress)}%`;
+  }
+  if (updateProgress) updateProgress.style.width = `${billEffects.updateProgress}%`;
+  if (updateNote) {
+    updateNote.textContent = billEffects.updateFreezeTimer > 0
+      ? "Don't turn off your legs..."
+      : billEffects.updateDoneTimer > 0
+        ? "Highway update complete."
+        : "Keep running while we install.";
+  }
+
+  const clippy = document.getElementById("billClippyPopups");
+  if (clippy && !billEffects.clippyActive) {
+    clippy.classList.add("hidden");
+    clippy.replaceChildren();
+  }
+}
+
+function updateBillEffects(dt) {
+  if (billEffects.updateFreezeTimer > 0) {
+    billEffects.updateFreezeTimer = Math.max(0, billEffects.updateFreezeTimer - dt);
+    if (billEffects.updateFreezeTimer === 0) {
+      billEffects.updateProgress = 100;
+      billEffects.updateActive = false;
+      billEffects.updateDoneTimer = 0.35;
+    }
+    syncBillEffectOverlays();
+    return true;
+  }
+
+  billEffects.updateJitterTimer = Math.max(0, billEffects.updateJitterTimer - dt);
+  billEffects.ultimateShockwaveRemaining = Math.max(0, billEffects.ultimateShockwaveRemaining - dt);
+  if (billEffects.ultimateShockwaveRemaining === 0) billEffects.ultimateShockwaveLane = -1;
+  if (billEffects.updateActive) {
+    billEffects.updateElapsed += dt;
+    if (billEffects.updateElapsed < 7.5) {
+      billEffects.updateProgress = 1 + Math.floor((billEffects.updateElapsed / 7.5) * 98);
+    } else if (!billEffects.updateFreezeTriggered) {
+      billEffects.updateProgress = 99;
+      billEffects.updateFreezeTriggered = true;
+      billEffects.updateFreezeTimer = 0.25;
+      syncBillEffectOverlays();
+      return true;
+    }
+  }
+  if (billEffects.updateDoneTimer > 0) {
+    billEffects.updateDoneTimer = Math.max(0, billEffects.updateDoneTimer - dt);
+    if (billEffects.updateDoneTimer === 0) billEffects.updateProgress = 1;
+  }
+
+  for (let i = 0; i < billEffects.pendingLaneInputs.length;) {
+    const input = billEffects.pendingLaneInputs[i];
+    input.remaining -= dt;
+    if (input.remaining <= 0) {
+      billEffects.pendingLaneInputs.splice(i, 1);
+      applyBillLaneInput(input.direction);
+    } else {
+      i++;
+    }
+  }
+  for (let i = 0; i < billEffects.pendingControls.length;) {
+    const input = billEffects.pendingControls[i];
+    input.remaining -= dt;
+    if (input.remaining <= 0) {
+      billEffects.pendingControls.splice(i, 1);
+      applyBillTaskManagerInput(input.action);
+    } else {
+      i++;
+    }
+  }
+
+  if (billEffects.corruptionRemaining > 0) {
+    billEffects.corruptionRemaining = Math.max(0, billEffects.corruptionRemaining - dt);
+    billEffects.corruptionElapsed += dt;
+    billEffects.corruptionFlashRemaining = Math.max(0, billEffects.corruptionFlashRemaining - dt);
+    billEffects.corruptionSpawnTimer -= dt;
+    if (billEffects.corruptionRemaining > 0 && billEffects.corruptionSpawnTimer <= 0) {
+      spawnBillCorruptionWave();
+      billEffects.corruptionSpawnTimer = 1.5;
+    }
+  }
+  if (billEffects.trafficAmbushRemaining > 0) {
+    billEffects.trafficAmbushRemaining = Math.max(0, billEffects.trafficAmbushRemaining - dt);
+    billEffects.trafficAmbushSpawnTimer -= dt;
+    if (billEffects.trafficAmbushRemaining > 0 && billEffects.trafficAmbushSpawnTimer <= 0) {
+      spawnBillTrafficAmbushWave();
+      billEffects.trafficAmbushSpawnTimer = 0.95;
+    }
+  }
+  syncBillEffectOverlays();
+  return false;
+}
+
+function spawnBillCorruptionWave() {
+  const laneIndices = [0, 1, 2];
+  const featureOptions = {
+    bus: ["windshield", "left-headlight", "right-headlight", "front-grille"],
+    car: ["windshield", "left-headlight", "right-headlight", "license-plate"],
+    barrier: ["left-stripe", "middle-stripe", "right-stripe", "warning-lamp"],
+    gantry: ["left-arrow", "center-text", "right-lamp", "support-post"]
+  };
+  const objectTypes = ["bus", "car", "barrier", "gantry"];
+  const objectDepth = { bus: 180, car: 120, barrier: 42, gantry: 46 };
+  const waveStartZ = MAX_VIEW_Z - 240;
+  const rowSpacing = 560;
+  const colors = ["#ef4444", "#2563eb", "#16a34a", "#eab308"];
+
+  for (let row = 0; row < 2; row++) {
+    const fakeLane = Math.floor(Math.random() * laneIndices.length);
+    const realCarLanes = laneIndices.filter((lane) => lane !== fakeLane);
+    const realCarLane = realCarLanes[Math.floor(Math.random() * realCarLanes.length)];
+    laneIndices.forEach((lane) => {
+      const type = lane === fakeLane
+        ? (Math.random() < 0.5 ? "car" : "bus")
+        : lane === realCarLane
+          ? "car"
+          : objectTypes[Math.floor(Math.random() * objectTypes.length)];
+      const isFake = lane === fakeLane;
+      const features = featureOptions[type];
+      const missingFeature = isFake
+        ? features[Math.floor(Math.random() * features.length)]
+        : null;
+      obstacles.push({
+        type: isFake ? "fake_bus" : type,
+        billStyle: "corruption",
+        billObjectType: type,
+        billCorruptFake: isFake,
+        billMissingFeature: missingFeature,
+        lane,
+        z: waveStartZ - row * rowSpacing,
+        depth: objectDepth[type],
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    });
+  }
+  billEffects.corruptionWaveCount += 2;
+}
+
+function spawnBillTrafficAmbushWave() {
+  const laneOrder = [0, 1, 2];
+  for (let index = laneOrder.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [laneOrder[index], laneOrder[swapIndex]] = [laneOrder[swapIndex], laneOrder[index]];
+  }
+
+  const depths = { car: 135, bus: 220 };
+  const colors = ["#ef4444", "#2563eb", "#16a34a", "#eab308"];
+  const requestedCount = 1 + Math.floor(Math.random() * 2);
+  let spawned = 0;
+
+  for (const lane of laneOrder) {
+    const z = MAX_VIEW_Z - (180 + Math.random() * 500);
+    const laneIsOccupied = obstacles.some((obstacle) => (
+      obstacle.lane === lane
+      && Math.abs(obstacle.z - z) < 280
+    ));
+    if (laneIsOccupied) continue;
+
+    const type = Math.random() < 0.58 ? "car" : "bus";
+    obstacles.push({
+      type,
+      billTrafficAmbush: true,
+      lane,
+      z,
+      depth: depths[type],
+      color: colors[Math.floor(Math.random() * colors.length)]
+    });
+    spawned++;
+    if (spawned >= requestedCount) break;
+  }
+
+  if (spawned > 0) billEffects.trafficAmbushWaveCount++;
+}
+
+function spawnBillUltimatePattern(style) {
+  const lanes = [0, 1, 2];
+  const startZ = MAX_VIEW_Z - 460;
+  if (style === "end_task") {
+    const lane = lanes[Math.floor(Math.random() * lanes.length)];
+    obstacles.push({
+      type: "barrier",
+      lane,
+      z: startZ,
+      depth: 52,
+      billStyle: style,
+      billLabel: "END TASK",
+      waveSource: true,
+      waveTriggered: false
+    });
+    return;
+  }
+
+  let blockedLanes;
+  if (style === "binary" || style === "keyboard") {
+    const shuffledLanes = lanes.slice();
+    for (let i = shuffledLanes.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffledLanes[i], shuffledLanes[j]] = [shuffledLanes[j], shuffledLanes[i]];
+    }
+    blockedLanes = shuffledLanes.slice(0, 1 + Math.floor(Math.random() * 2));
+  } else {
+    const safeLane = lanes[Math.floor(Math.random() * lanes.length)];
+    blockedLanes = lanes.filter((lane) => lane !== safeLane);
+  }
+
+  blockedLanes.forEach((lane, index) => {
+    const isFirewall = style === "firewall";
+    const isKeyboard = style === "keyboard";
+    const isBinary = style === "binary";
+    obstacles.push({
+      type: isFirewall || isKeyboard || isBinary ? "bus" : "barrier",
+      lane,
+      z: startZ,
+      depth: isKeyboard ? 150 : isBinary ? 110 : isFirewall ? 130 : 78,
+      billStyle: style,
+      billLabel: isKeyboard
+        ? ["CTRL", "ALT", "DEL"][(billEffects.ultimatePatternIndex + index) % 3]
+        : isBinary
+          ? Math.random() < 0.5 ? "0101" : "1010"
+          : "",
+      waveSource: true
+    });
+  });
+}
+
 function update(dt) {
+  if (gameState === STATE.PLAYING && updateBillEffects(dt)) {
+    updateHUD();
+    return;
+  }
+
   clouds.forEach((c) => {
     c.x += c.speed * dt;
     if (c.x > 1.25) c.x = -0.25;
@@ -199,7 +445,72 @@ function update(dt) {
       if (ultCharge >= chargeTime && !waitingForVoice) startOfficerUltimateNow();
     } else {
       ultTimer += dt;
-      if (active.name === "Trump") {
+      if (active.name === "Bill Gates") {
+        const ultimateDuration = active.ultimate.duration || 24;
+        ultTimeScale = 1.0;
+        ultBlastLane = -1;
+
+        if (ultTimer < 8) {
+          ultStage = 0;
+          billEffects.ultimateSpawnTimer -= dt;
+          if (billEffects.ultimateSpawnTimer <= 0) {
+            const style = billEffects.ultimatePatternIndex % 2 === 0 ? "error_dialog" : "firewall";
+            spawnBillUltimatePattern(style);
+            billEffects.ultimatePatternIndex++;
+            billEffects.ultimateSpawnTimer = 1.35;
+          }
+        } else if (ultTimer < 15) {
+          if (ultStage < 1) {
+            ultStage = 1;
+            billEffects.ultimateSpawnTimer = 0.25;
+            showToast("2/3: game.exe NOT RESPONDING! 1-second movement delay!");
+          }
+          billEffects.ultimateSpawnTimer -= dt;
+          if (billEffects.ultimateSpawnTimer <= 0) {
+            spawnBillUltimatePattern("end_task");
+            billEffects.ultimatePatternIndex++;
+            billEffects.ultimateSpawnTimer = 1.55;
+          }
+        } else if (ultTimer < Math.min(20, ultimateDuration)) {
+          if (ultStage < 2) {
+            ultStage = 2;
+            billEffects.ultimateSpawnTimer = 0.25;
+            screenShakeTimer = Math.max(screenShakeTimer, 0.45);
+            showToast("3/3: THE WATCHER IS HERE! BINARY BARRAGE!");
+          }
+          billEffects.ultimateSpawnTimer -= dt;
+          if (billEffects.ultimateSpawnTimer <= 0) {
+            spawnBillUltimatePattern("binary");
+            billEffects.ultimatePatternIndex++;
+            billEffects.ultimateSpawnTimer = 1.5;
+          }
+        } else if (ultTimer < ultimateDuration) {
+          if (!billEffects.ultimateKeyboardPhaseStarted) {
+            billEffects.ultimateKeyboardPhaseStarted = true;
+            billEffects.ultimateSpawnTimer = 0.25;
+            screenShakeTimer = Math.max(screenShakeTimer, 0.45);
+            showToast("KEYBOARD SLAM! Dodge CTRL, ALT, and DEL!");
+          }
+          billEffects.ultimateSpawnTimer -= dt;
+          if (billEffects.ultimateSpawnTimer <= 0) {
+            spawnBillUltimatePattern("keyboard");
+            billEffects.ultimatePatternIndex++;
+            billEffects.ultimateSpawnTimer = 1.8;
+          }
+        } else {
+          ultActive = false;
+          ultStage = 0;
+          ultTimeScale = 1.0;
+          obstacles = obstacles.filter((obstacle) => !obstacle.billStyle);
+          billEffects.ultimateSpawnTimer = 0;
+          billEffects.ultimateKeyboardPhaseStarted = false;
+          billEffects.ultimateShockwaveRemaining = 0;
+          billEffects.ultimateShockwaveLane = -1;
+          score += 500;
+          SoundFX.escape();
+          showToast("Windows 95 rebooted! +500 Score!");
+        }
+      } else if (active.name === "Trump") {
         // Clear all upcoming cars & obstacles during ALL 3 stages
         obstacles = [];
 
@@ -445,7 +756,9 @@ function update(dt) {
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     const isTrumpUltAll = active && active.name === "Trump" && ultActive;
-    if (!isTrumpUltAll) spawnObstaclePattern();
+    const isBillUlt = active && active.name === "Bill Gates" && ultActive;
+    const isBillCorruption = active && active.name === "Bill Gates" && billEffects.corruptionRemaining > 0;
+    if (!isTrumpUltAll && !isBillUlt && !isBillCorruption) spawnObstaclePattern();
     spawnTimer = isBoss
       ? Math.max(0.32, 1.6 * Math.pow(0.95, runTime / 5))
       : Math.max(0.85, 1.65 - runTime * 0.01);
@@ -459,7 +772,18 @@ function update(dt) {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
     const moveMult = (o.type === "bus" || o.type === "fake_bus" || o.type === "car") ? 1.2 : 1.0;
-    o.z -= effectiveSpeed * dt * moveMult;
+    const ambushMult = o.billTrafficAmbush ? 1.25 : 1;
+    o.z -= effectiveSpeed * dt * moveMult * ambushMult;
+    if (o.glitchTimer > 0) o.glitchTimer = Math.max(0, o.glitchTimer - dt);
+    if (active.name === "Bill Gates" && ultActive && o.billStyle === "end_task" && !o.waveTriggered && o.z < PLAYER_Z + 360) {
+      o.waveTriggered = true;
+      billEffects.ultimateShockwaveRemaining = 0.72;
+      billEffects.ultimateShockwaveLane = o.lane;
+      const impact = project3D((o.lane - 1) * LANE_WIDTH, 20, PLAYER_Z + 90);
+      spawnParticles(impact.x, impact.y, "#fb7185", 14);
+      screenShakeTimer = Math.max(screenShakeTimer, 0.22);
+      showToast("TASK MANAGER IMPACT! Dodge the shockwave!");
+    }
 
     const withinPlayerZone = o.z < PLAYER_Z + 42 && o.z + o.depth > PLAYER_Z - 32;
     const laneRange = o.type === "black_hole" ? 0.92 : 0.44;
@@ -493,6 +817,7 @@ function update(dt) {
   for (let i = coinItems.length - 1; i >= 0; i--) {
     const c = coinItems[i];
     c.z -= effectiveSpeed * dt;
+    if (c.glitchTimer > 0) c.glitchTimer = Math.max(0, c.glitchTimer - dt);
     if (magnetTimer > 0 && c.z < PLAYER_Z + 420 && c.z > PLAYER_Z - 60) {
       c.lane += (player.visualLane - c.lane) * Math.min(1, dt * 11);
     }

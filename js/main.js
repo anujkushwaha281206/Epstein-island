@@ -19,6 +19,10 @@ document.getElementById("pauseBtn").addEventListener("click", togglePause);
 document.getElementById("resumeBtn").addEventListener("click", togglePause);
 document.getElementById("breakFreeBtn").addEventListener("click", mashBreakFree);
 document.getElementById("eventAvatarTap").addEventListener("click", mashBreakFree);
+document.getElementById("billClippyPopups").addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target.closest("[data-bill-clippy-dismiss]") : null;
+  if (target) closeBillClippy(target.closest(".bill-clippy-card"));
+});
 
 document.getElementById("bribePayBtn").addEventListener("click", () => {
   if (gameState !== STATE.MINI_EVENT || escapeMode !== "bribe") return;
@@ -40,6 +44,18 @@ document.getElementById("devOptionsBtn").addEventListener("click", () => {
   else settingsModal.classList.add("hidden");
 });
 document.getElementById("exportCoinsJsonBtn").addEventListener("click", exportCoinBankJSON);
+function previewDeathScene(cutsceneVariant) {
+  if (gameState !== STATE.START && gameState !== STATE.GAME_OVER) {
+    showToast("Preview from the title or game-over screen to avoid interrupting a run.");
+    return;
+  }
+  const active = getActiveChaser();
+  settingsModal.classList.add("hidden");
+  startGame();
+  markDevCheatUsed();
+  triggerGameOver(`Developer preview for ${active.name}. Score and coins are not saved.`, cutsceneVariant);
+}
+
 function prepareDebugRun() {
   if (gameState === STATE.START || gameState === STATE.GAME_OVER) startGame();
   else if (gameState === STATE.PAUSED) togglePause();

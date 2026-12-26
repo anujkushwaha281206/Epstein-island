@@ -115,6 +115,9 @@ function updateHUD() {
   let html = "";
   if (magnetTimer > 0) html += `<span class="badge badge-pink">Magnet ${Math.ceil(magnetTimer)}s</span>`;
   if (boostTimer > 0) html += `<span class="badge badge-cyan">Boost ${Math.ceil(boostTimer)}s</span>`;
+  if (billEffects.trafficAmbushRemaining > 0) {
+    html += `<span class="badge" style="background:#dc2626;color:#fff;">🚗 AMBUSH ${Math.ceil(billEffects.trafficAmbushRemaining)}s</span>`;
+  }
   if (execOrderTimer > 0) {
     const orderLabels = {
       no_jump: "NO JUMP",
@@ -180,6 +183,11 @@ function updateHUD() {
         else if (ultStage === 2) { alertIcon.textContent = "🚢"; alertText.textContent = "2/3 SHIPS FIRING! DODGE BLUE!"; alertBanner.style.borderColor = "#38bdf8"; }
         else if (ultStage === 3) { alertIcon.textContent = "🚁"; alertText.textContent = "3/3 SHIPS + HELIS! DODGE BOTH!"; alertBanner.style.borderColor = "#f43f5e"; }
         else { alertIcon.textContent = "🚢"; alertText.textContent = `3/3 BLOCKADE ${ultBlastIndex + 1}/${ultBlastTotal}`; alertBanner.style.borderColor = "#f43f5e"; }
+      } else if (active.name === "Bill Gates") {
+        if (ultStage === 0) { alertIcon.textContent = "🪟"; alertText.textContent = "1/3 PIXEL VOID! DODGE OK / CANCEL / IGNORE!"; alertBanner.style.borderColor = "#38bdf8"; }
+        else if (ultStage === 1) { alertIcon.textContent = "🛑"; alertText.textContent = "2/3 game.exe NOT RESPONDING! 1s INPUT LAG!"; alertBanner.style.borderColor = "#ef4444"; }
+        else if (ultTimer < 20) { alertIcon.textContent = "0️⃣"; alertText.textContent = "3/3 THE WATCHER: BINARY BARRAGE!"; alertBanner.style.borderColor = "#22c55e"; }
+        else { alertIcon.textContent = "⌨️"; alertText.textContent = "3/3 CTRL / ALT / DEL KEYBOARD SLAM!"; alertBanner.style.borderColor = "#a855f7"; }
       } else {
         if (ultTimer < 4.0) { alertIcon.textContent = "🌌"; alertText.textContent = "1/3 EVENT HORIZON!"; alertBanner.style.borderColor = "#c084fc"; }
         else if (ultTimer < 6.5) { alertIcon.textContent = "⏳"; alertText.textContent = "NEXT: TIME DILATION..."; alertBanner.style.borderColor = "#fbbf24"; }

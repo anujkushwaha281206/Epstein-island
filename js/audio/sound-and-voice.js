@@ -69,6 +69,10 @@ const SoundFX = (() => {
     escape: () => {
       tone(380, 740, 0.12, "triangle", 0.12);
       setTimeout(() => tone(620, 1080, 0.18, "sine", 0.12), 95);
+    },
+    systemError: () => {
+      tone(880, 520, 0.11, "square", 0.06);
+      setTimeout(() => tone(520, 740, 0.14, "triangle", 0.07), 95);
     }
   };
 })();

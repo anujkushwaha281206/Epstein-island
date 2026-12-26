@@ -18,9 +18,110 @@ function pickNextAbility() {
   abilityCooldown = minC + Math.random() * Math.max(1, maxC - minC);
 }
 
+function activateBillWindowsUpdate() {
+  billEffects.updateActive = true;
+  billEffects.updateElapsed = 0;
+  billEffects.updateProgress = 1;
+  billEffects.updateFreezeTriggered = false;
+  billEffects.updateFreezeTimer = 0;
+  billEffects.updateDoneTimer = 0;
+  billEffects.updateJitterTimer = 0;
+  const dialog = document.getElementById("billUpdateOverlay");
+  if (dialog) dialog.classList.remove("hidden");
+}
+
+function activateBillClippy() {
+  if (billEffects.clippyActive) return;
+  billEffects.clippyActive = true;
+  const popups = document.getElementById("billClippyPopups");
+  const template = document.getElementById("billClippyTemplate");
+  if (!popups || !template || !template.content.firstElementChild) {
+    throw new Error("Bill Clippy popup markup is missing.");
+  }
+  popups.replaceChildren();
+  popups.classList.remove("hidden");
+  const messages = [
+    "It looks like you're trying to escape. Want me to slow you down?",
+    "This lane looks busy. Would you like help avoiding it?",
+    "You have a few alerts. Keep running anyway?",
+    "Clippy found an obstacle. Maybe don't click it?",
+    "Need a hand? I can put a window in your way."
+  ];
+  const laneCenters = [0.33, 0.5, 0.67];
+  const popupTops = [39, 54, 69, 82];
+  const laneOrder = [0, 1, 2];
+  for (let index = laneOrder.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [laneOrder[index], laneOrder[swapIndex]] = [laneOrder[swapIndex], laneOrder[index]];
+  }
+  const popupCount = 3 + Math.floor(Math.random() * 2);
+  for (let index = 0; index < popupCount; index++) {
+    const card = template.content.firstElementChild.cloneNode(true);
+    const lane = index < laneOrder.length ? laneOrder[index] : Math.floor(Math.random() * laneCenters.length);
+    const cardWidth = Math.min(300, window.innerWidth - 18);
+    const requestedX = window.innerWidth * laneCenters[lane];
+    const centerX = Math.max(cardWidth / 2 + 9, Math.min(window.innerWidth - cardWidth / 2 - 9, requestedX));
+    const message = card.querySelector("[data-bill-clippy-message]");
+    if (message) message.textContent = messages[(index + Math.floor(Math.random() * messages.length)) % messages.length];
+    card.style.left = `${centerX}px`;
+    card.style.top = `${popupTops[index]}vh`;
+    popups.appendChild(card);
+  }
+}
+
+function animateBillClippyExit(card) {
+  if (!card || card.classList.contains("bill-clippy-exit")) return;
+  card.classList.remove("bill-clippy-enter");
+  card.classList.add("bill-clippy-exit");
+  card.addEventListener("animationend", () => {
+    card.remove();
+    const popups = document.getElementById("billClippyPopups");
+    if (popups && popups.childElementCount === 0) {
+      popups.classList.add("hidden");
+      billEffects.clippyActive = false;
+    }
+  }, { once: true });
+}
+
+function closeBillClippy(card) {
+  if (!card || !card.classList.contains("bill-clippy-card")) return;
+  animateBillClippyExit(card);
+}
+
+function clearBillCorruptionHazards() {
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    if (obstacles[i].billStyle === "corruption") obstacles.splice(i, 1);
+  }
+}
+
+function activateBillCorruption() {
+  clearBillCorruptionHazards();
+  billEffects.corruptionRemaining = 9.5;
+  billEffects.corruptionElapsed = 0;
+  billEffects.corruptionFlashRemaining = 0.12;
+  billEffects.corruptionSpawnTimer = 1.8;
+  billEffects.corruptionWaveCount = 0;
+  spawnBillCorruptionWave();
+  showToast("CORRUPTION WINDOW! Packed real and fake traffic blocks every lane!");
+  SoundFX.systemError();
+}
+
+function activateBillTrafficAmbush() {
+  billEffects.trafficAmbushRemaining = 6.5;
+  billEffects.trafficAmbushSpawnTimer = 0.25;
+  billEffects.trafficAmbushWaveCount = 0;
+  showToast("TRAFFIC AMBUSH! Incoming cars are rushing in from random lanes!");
+  SoundFX.systemError();
+}
+
 function buildAbilityContext() {
   return {
     playerLane: player.lane,
+    startBillWindowsUpdate: activateBillWindowsUpdate,
+    startBillClippy: activateBillClippy,
+    startBillCorruption: activateBillCorruption,
+    startBillTrafficAmbush: activateBillTrafficAmbush,
+    closeBillClippy,
     startAbilityCast: (type, duration, targetLane, onComplete) => {
       castState = {
         type,

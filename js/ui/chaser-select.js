@@ -112,6 +112,8 @@ function renderDebugCharacterPanel() {
   const voiceButtons = document.getElementById("debugVoiceButtons");
   const abilityButtons = document.getElementById("debugAbilityButtons");
   const ultimateDetails = document.getElementById("debugUltimateDetails");
+  const cutsceneDetails = document.getElementById("debugCutsceneDetails");
+  const cutsceneButtons = document.getElementById("debugCutsceneButtons");
   const ultimateButton = document.getElementById("devTriggerUltBtn");
   if (!active || !name || !summary || !voiceButtons || !abilityButtons || !ultimateDetails) return;
 
@@ -176,6 +178,29 @@ function renderDebugCharacterPanel() {
     ultimateDetails.textContent = `Ultimate: ${ultimate.announce || ultimate.name || ultimate.id || "Registered"} · charge ${ultimate.chargeTime || 90}s`;
   } else {
     ultimateDetails.textContent = "Ultimate: none registered.";
+  }
+  const hasCutscene = typeof active.startCutscene === "function";
+  const variants = hasCutscene
+    ? (active.cutsceneVariants.length ? active.cutsceneVariants : [{ id: "", label: "Random cutscene" }])
+    : [{ id: "", label: "Standard game-over screen" }];
+  if (cutsceneDetails) {
+    cutsceneDetails.textContent = hasCutscene
+      ? `${variants.length} death-scene preview${variants.length === 1 ? "" : "s"} available.`
+      : "No custom cutscene is registered for this character.";
+  }
+  if (cutsceneButtons) {
+    cutsceneButtons.innerHTML = "";
+    variants.forEach((variant) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-indigo btn-sm";
+      button.dataset.cutsceneVariant = variant.id;
+      button.textContent = `Preview: ${variant.label}`;
+      button.addEventListener("click", () => {
+        previewDeathScene(variant.id);
+      });
+      cutsceneButtons.appendChild(button);
+    });
   }
   if (ultimateButton) {
     ultimateButton.disabled = !active.ultimate;

@@ -430,17 +430,14 @@ window.OFFICERS = window.OFFICERS || [];
 
     miniWrap.classList.remove("hidden");
     const mCtx = miniCanvas.getContext("2d");
-    let miniTimer = 0;
-    let prev = performance.now();
+    const startedAt = performance.now();
 
     function stepMini(now) {
       if (!isGameOverFn()) {
         hawkingMiniCutsceneRaf = null;
         return;
       }
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      miniTimer = (miniTimer + dt) % 6.0;
+      const miniTimer = ((now - startedAt) / 1000) % 6.0;
       renderHawkingCutsceneFrame(mCtx, miniCanvas.width, miniCanvas.height, miniTimer, entry, drawChaserAvatar);
       hawkingMiniCutsceneRaf = requestAnimationFrame(stepMini);
     }
@@ -472,8 +469,7 @@ window.OFFICERS = window.OFFICERS || [];
     if (gameOverScreen) gameOverScreen.classList.add("hidden");
 
     const hCtx = cEl.getContext("2d");
-    let cutsceneTimer = 0;
-    let prev = performance.now();
+    const startedAt = performance.now();
 
     function finishBigCutscene() {
       if (hawkingCutsceneRaf) {
@@ -495,9 +491,7 @@ window.OFFICERS = window.OFFICERS || [];
         hawkingCutsceneRaf = null;
         return;
       }
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      cutsceneTimer += dt;
+      const cutsceneTimer = (now - startedAt) / 1000;
 
       if (cutsceneTimer >= 6.0) {
         finishBigCutscene();
@@ -904,6 +898,9 @@ window.OFFICERS = window.OFFICERS || [];
     // Hooks called by index.html (keeps the main file short and modular)
     renderChaser: renderHawkingChaser,
     renderUltBarrage: renderUltBarrageChair,
+    cutsceneVariants: [
+      { id: "singularity", label: "Singularity Launch" }
+    ],
     startCutscene: startHawkingCutscene,
     stopCutscene: stopHawkingCutscene
   });

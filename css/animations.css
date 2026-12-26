@@ -16,6 +16,27 @@
   80% { transform: translateX(5px); }
 }
 .animate-shake { animation: shakeX 0.35s ease-in-out; }
+@keyframes billSpinner { to { transform: rotate(360deg); } }
+@keyframes billUpdateJitter {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px) rotate(-0.5deg); }
+  40% { transform: translateX(7px) rotate(0.5deg); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.bill-update-jitter { animation: billUpdateJitter 0.32s ease-in-out; }
+@keyframes billClippyEnter {
+  0% { opacity: 0; transform: translate(-50%, -50%) translateY(24px) scale(0.78); }
+  68% { opacity: 1; transform: translate(-50%, -50%) translateY(-8px) scale(1.04); }
+  84% { transform: translate(-50%, -50%) translateY(4px) scale(0.98); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes billClippyExit {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateY(-70px) scale(0.4); }
+}
+.bill-clippy-enter { animation: billClippyEnter 0.62s cubic-bezier(0.2, 1.25, 0.4, 1) both; }
+.bill-clippy-exit { animation: billClippyExit 0.3s ease-in forwards; }
 @keyframes unrollTicket {
   0% { transform: scaleY(0.1); opacity: 0; }
   100% { transform: scaleY(1); opacity: 1; }

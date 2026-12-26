@@ -131,10 +131,70 @@ let ultLastTargetLane = -1;
 let ultDashTimer = 0;
 let ultDashLane = 1;
 
+const billEffects = {
+  updateActive: false,
+  updateElapsed: 0,
+  updateProgress: 1,
+  updateFreezeTriggered: false,
+  updateFreezeTimer: 0,
+  updateDoneTimer: 0,
+  updateJitterTimer: 0,
+  pendingLaneInputs: [],
+  pendingControls: [],
+  clippyActive: false,
+  corruptionRemaining: 0,
+  corruptionElapsed: 0,
+  corruptionFlashRemaining: 0,
+  corruptionSpawnTimer: 0,
+  corruptionWaveCount: 0,
+  trafficAmbushRemaining: 0,
+  trafficAmbushSpawnTimer: 0,
+  trafficAmbushWaveCount: 0,
+  ultimateSpawnTimer: 0,
+  ultimatePatternIndex: 0,
+  ultimateKeyboardPhaseStarted: false,
+  ultimateShockwaveRemaining: 0,
+  ultimateShockwaveLane: -1
+};
+
+function resetBillEffects() {
+  billEffects.updateActive = false;
+  billEffects.updateElapsed = 0;
+  billEffects.updateProgress = 1;
+  billEffects.updateFreezeTriggered = false;
+  billEffects.updateFreezeTimer = 0;
+  billEffects.updateDoneTimer = 0;
+  billEffects.updateJitterTimer = 0;
+  billEffects.pendingLaneInputs.length = 0;
+  billEffects.pendingControls.length = 0;
+  billEffects.clippyActive = false;
+  billEffects.corruptionRemaining = 0;
+  billEffects.corruptionElapsed = 0;
+  billEffects.corruptionFlashRemaining = 0;
+  billEffects.corruptionSpawnTimer = 0;
+  billEffects.corruptionWaveCount = 0;
+  billEffects.trafficAmbushRemaining = 0;
+  billEffects.trafficAmbushSpawnTimer = 0;
+  billEffects.trafficAmbushWaveCount = 0;
+  billEffects.ultimateSpawnTimer = 0;
+  billEffects.ultimatePatternIndex = 0;
+  billEffects.ultimateKeyboardPhaseStarted = false;
+  billEffects.ultimateShockwaveRemaining = 0;
+  billEffects.ultimateShockwaveLane = -1;
+
+  const updateDialog = document.getElementById("billUpdateOverlay");
+  const clippy = document.getElementById("billClippyPopups");
+  if (updateDialog) updateDialog.classList.add("hidden");
+  if (clippy) {
+    clippy.classList.add("hidden");
+    clippy.replaceChildren();
+  }
+}
+
 function startOfficerUltimateNow() {
   const active = getActiveChaser();
   if (!active || !active.ultimate) {
-    showToast("Select Hawking or Trump first to trigger their Final Phase!");
+    showToast("Select a character with a registered ultimate first.");
     return;
   }
   castState = { type: null, timer: 0, duration: 2.0, targetLane: 1, onComplete: null };
@@ -147,29 +207,40 @@ function startOfficerUltimateNow() {
     waitingForVoice = false;
     if (gameState !== STATE.PLAYING) return;
     ultActive = true;
-  ultTimer = 0;
-  ultStage = 0;
-  ultBlastLane = -1;
-  ultBlastIndex = -1;
-  ultBlastProgress = 0;
-  ultBlastTotal = active.name === "Trump" ? 10 : 12;
-  ultTimeScale = 1.0;
-  ultTariffLane = -1;
-  ultTariffTimer = 0;
-  ultShipMarkers = [];
-  ultShipZ = 2200;
-  ultShipFireTimer = 0.6;
-  ultHeliFireTimer = 1.1;
-  ultShipTurn = 0;
-  ultHeliTurn = 0;
-  ultTargetHistory = [];
-  ultLastTargetLane = -1;
-  ultDashTimer = 0.55;
-  ultDashLane = player.lane;
-  obstacles = [];
-  screenShakeTimer = 0.65;
+    ultTimer = 0;
+    ultStage = 0;
+    ultBlastLane = -1;
+    ultBlastIndex = -1;
+    ultBlastProgress = 0;
+    ultBlastTotal = active.name === "Trump" ? 10 : 12;
+    ultTimeScale = 1.0;
+    ultTariffLane = -1;
+    ultTariffTimer = 0;
+    ultShipMarkers = [];
+    ultShipZ = 2200;
+    ultShipFireTimer = 0.6;
+    ultHeliFireTimer = 1.1;
+    ultShipTurn = 0;
+    ultHeliTurn = 0;
+    ultTargetHistory = [];
+    ultLastTargetLane = -1;
+    ultDashTimer = 0.55;
+    ultDashLane = player.lane;
+    obstacles = [];
+    screenShakeTimer = 0.65;
+    if (active.name === "Bill Gates") {
+      billEffects.ultimateSpawnTimer = 0.45;
+      billEffects.ultimatePatternIndex = 0;
+      billEffects.ultimateKeyboardPhaseStarted = false;
+      billEffects.ultimateShockwaveRemaining = 0;
+      billEffects.ultimateShockwaveLane = -1;
+    }
     SoundFX.turbo();
-    showToast(active.name === "Trump" ? "1/3: TARIFF DASH! Dodge Trump!" : "1/3: EVENT HORIZON! Keep dodging!");
+    showToast(active.name === "Trump"
+      ? "1/3: TARIFF DASH! Dodge Trump!"
+      : active.name === "Bill Gates"
+        ? "1/3: POP-UP STORM! Firewall lockdown!"
+        : "1/3: EVENT HORIZON! Keep dodging!");
   }, 12000);
 }
 

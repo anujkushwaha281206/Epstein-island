@@ -185,12 +185,338 @@ function drawBox3D(cx, zFront, zBack, widthW, heightH, yBase, cFront, cTop, cSid
   return { fBL, fBR, fTL, fTR };
 }
 
+function drawBillCorruptionObstacle(o, cx, scale) {
+  const type = o.billObjectType;
+  const shape = type === "bus"
+    ? { width: 112, height: 140, top: "#93c5fd", side: "#1d4ed8" }
+    : type === "car"
+      ? { width: 104, height: 72, top: "#fca5a5", side: "#b91c1c" }
+      : type === "barrier"
+        ? { width: 146, height: 54, top: "#fef3c7", side: "#92400e" }
+        : { width: 156, height: 46, top: "#cbd5e1", side: "#475569" };
+  const box = drawBox3D(cx, o.z, o.z + o.depth, shape.width, shape.height, 0, o.color, shape.top, shape.side);
+  const left = box.fTL.x;
+  const top = box.fTL.y;
+  const frontWidth = box.fTR.x - box.fTL.x;
+  const frontHeight = box.fBL.y - box.fTL.y;
+  const drawFeature = (name, draw) => {
+    if (!o.billCorruptFake || o.billMissingFeature !== name) draw();
+  };
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.92)";
+  ctx.lineWidth = Math.max(1, 2 * scale);
+  ctx.strokeRect(left, top, frontWidth, frontHeight);
+
+  if (type === "bus") {
+    drawFeature("windshield", () => {
+      ctx.fillStyle = "#bfdbfe";
+      ctx.fillRect(left + frontWidth * 0.18, top + frontHeight * 0.12, frontWidth * 0.64, frontHeight * 0.3);
+    });
+    drawFeature("left-headlight", () => {
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(left + frontWidth * 0.1, top + frontHeight * 0.7, frontWidth * 0.15, frontHeight * 0.11);
+    });
+    drawFeature("right-headlight", () => {
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(left + frontWidth * 0.75, top + frontHeight * 0.7, frontWidth * 0.15, frontHeight * 0.11);
+    });
+    drawFeature("front-grille", () => {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = Math.max(1, 1.2 * scale);
+      for (let line = 0; line < 3; line++) {
+        const y = top + frontHeight * (0.52 + line * 0.055);
+        ctx.beginPath();
+        ctx.moveTo(left + frontWidth * 0.34, y);
+        ctx.lineTo(left + frontWidth * 0.66, y);
+        ctx.stroke();
+      }
+    });
+  } else if (type === "car") {
+    drawFeature("windshield", () => {
+      ctx.fillStyle = "#bfdbfe";
+      ctx.beginPath();
+      ctx.moveTo(left + frontWidth * 0.22, top + frontHeight * 0.12);
+      ctx.lineTo(left + frontWidth * 0.78, top + frontHeight * 0.12);
+      ctx.lineTo(left + frontWidth * 0.88, top + frontHeight * 0.48);
+      ctx.lineTo(left + frontWidth * 0.12, top + frontHeight * 0.48);
+      ctx.closePath();
+      ctx.fill();
+    });
+    drawFeature("left-headlight", () => {
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(left + frontWidth * 0.08, top + frontHeight * 0.68, frontWidth * 0.18, frontHeight * 0.14);
+    });
+    drawFeature("right-headlight", () => {
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(left + frontWidth * 0.74, top + frontHeight * 0.68, frontWidth * 0.18, frontHeight * 0.14);
+    });
+    drawFeature("license-plate", () => {
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(left + frontWidth * 0.37, top + frontHeight * 0.73, frontWidth * 0.26, frontHeight * 0.11);
+    });
+  } else if (type === "barrier") {
+    ["left-stripe", "middle-stripe", "right-stripe"].forEach((name, index) => {
+      drawFeature(name, () => {
+        ctx.save();
+        ctx.translate(left + frontWidth * (0.17 + index * 0.33), top + frontHeight * 0.5);
+        ctx.rotate(-0.45);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(-frontWidth * 0.055, -frontHeight * 0.45, frontWidth * 0.11, frontHeight * 0.9);
+        ctx.restore();
+      });
+    });
+    drawFeature("warning-lamp", () => {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(left + frontWidth * 0.5, top + frontHeight * 0.24, Math.max(2, frontHeight * 0.11), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else {
+    drawFeature("support-post", () => {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(left + frontWidth * 0.08, top + frontHeight * 0.42, Math.max(1, frontWidth * 0.06), frontHeight * 0.58);
+    });
+    drawFeature("left-arrow", () => {
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `900 ${Math.max(7, Math.floor(frontHeight * 0.5))}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("←", left + frontWidth * 0.23, top + frontHeight * 0.5);
+    });
+    drawFeature("center-text", () => {
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `900 ${Math.max(6, Math.floor(frontHeight * 0.34))}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("DASH", left + frontWidth * 0.5, top + frontHeight * 0.5);
+    });
+    drawFeature("right-lamp", () => {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(left + frontWidth * 0.82, top + frontHeight * 0.5, Math.max(2, frontHeight * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  ctx.restore();
+}
+
+function drawBillObstacle(o, cx, pF, scale) {
+  if (o.billStyle === "corruption") {
+    drawBillCorruptionObstacle(o, cx, scale);
+    return;
+  }
+
+  const settings = o.billStyle === "firewall"
+    ? { width: 138, height: 96, front: "#7f1d1d", top: "#fb923c", side: "#991b1b" }
+    : o.billStyle === "keyboard"
+      ? { width: 156, height: 116, front: "#0f172a", top: "#334155", side: "#020617" }
+      : o.billStyle === "binary"
+        ? { width: 142, height: 108, front: "#052e16", top: "#16a34a", side: "#14532d" }
+        : o.billStyle === "end_task"
+          ? { width: 132, height: 78, front: "#b91c1c", top: "#fb7185", side: "#7f1d1d" }
+          : { width: 132, height: 74, front: "#cbd5e1", top: "#eff6ff", side: "#64748b" };
+
+  ctx.save();
+  if (o.billStyle === "end_task") {
+    const warning = 0.14 + Math.abs(Math.sin(runTime * 9 + o.z * 0.01)) * 0.16;
+    ctx.fillStyle = `rgba(239, 68, 68, ${warning})`;
+    ctx.beginPath();
+    ctx.ellipse(pF.x, pF.y - 3 * scale, 74 * scale, 18 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const tail = ctx.createLinearGradient(pF.x, pF.y - 104 * scale, pF.x, pF.y - 12 * scale);
+    tail.addColorStop(0, "rgba(248, 113, 113, 0)");
+    tail.addColorStop(1, "rgba(248, 113, 113, 0.72)");
+    ctx.fillStyle = tail;
+    ctx.beginPath();
+    ctx.moveTo(pF.x - 14 * scale, pF.y - 14 * scale);
+    ctx.lineTo(pF.x, pF.y - 112 * scale);
+    ctx.lineTo(pF.x + 14 * scale, pF.y - 14 * scale);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const box = drawBox3D(cx, o.z, o.z + o.depth, settings.width, settings.height, 0, settings.front, settings.top, settings.side);
+  const left = box.fTL.x;
+  const top = box.fTL.y;
+  const frontWidth = box.fTR.x - box.fTL.x;
+  const frontHeight = box.fBL.y - box.fTL.y;
+
+  if (o.billStyle === "error_dialog") {
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(left, top, frontWidth, frontHeight);
+    ctx.fillStyle = "#1d4ed8";
+    ctx.fillRect(left, top, frontWidth, frontHeight * 0.24);
+    ctx.fillStyle = "#eff6ff";
+    ctx.font = `bold ${Math.max(6, Math.floor(10 * scale))}px Tahoma, system-ui, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.fillText("Windows 98", left + frontWidth * 0.06, top + frontHeight * 0.17);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `bold ${Math.max(7, Math.floor(12 * scale))}px Tahoma, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("System warning", left + frontWidth * 0.5, top + frontHeight * 0.52);
+    ["OK", "Cancel", "Ignore"].forEach((label, index) => {
+      const buttonWidth = frontWidth * 0.29;
+      const buttonHeight = frontHeight * 0.2;
+      const buttonX = left + frontWidth * (0.035 + index * 0.32);
+      const buttonY = top + frontHeight * 0.72;
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(buttonX, buttonY, buttonWidth, buttonHeight);
+      ctx.strokeStyle = "#bfdbfe";
+      ctx.lineWidth = Math.max(1, scale);
+      ctx.strokeRect(buttonX, buttonY, buttonWidth, buttonHeight);
+      ctx.fillStyle = "#fff";
+      ctx.font = `bold ${Math.max(5, Math.floor(8 * scale))}px system-ui, sans-serif`;
+      ctx.fillText(label, buttonX + buttonWidth * 0.5, buttonY + buttonHeight * 0.54);
+    });
+  } else if (o.billStyle === "firewall") {
+    const pulse = 0.64 + Math.sin(runTime * 8 + o.lane) * 0.12;
+    ctx.globalAlpha = pulse;
+    const centerX = left + frontWidth * 0.5;
+    const centerY = top + frontHeight * 0.48;
+    ctx.fillStyle = "#fb923c";
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = Math.max(1, 2.5 * scale);
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY - frontHeight * 0.35);
+    ctx.lineTo(centerX + frontWidth * 0.28, centerY - frontHeight * 0.18);
+    ctx.lineTo(centerX + frontWidth * 0.22, centerY + frontHeight * 0.2);
+    ctx.lineTo(centerX, centerY + frontHeight * 0.38);
+    ctx.lineTo(centerX - frontWidth * 0.22, centerY + frontHeight * 0.2);
+    ctx.lineTo(centerX - frontWidth * 0.28, centerY - frontHeight * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#7f1d1d";
+    ctx.font = `900 ${Math.max(7, Math.floor(13 * scale))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("FIREWALL", centerX, centerY + frontHeight * 0.02);
+  } else if (o.billStyle === "end_task") {
+    ctx.fillStyle = "#450a0a";
+    ctx.fillRect(left, top, frontWidth, frontHeight);
+    const gradient = ctx.createLinearGradient(left, top, left + frontWidth, top + frontHeight);
+    gradient.addColorStop(0, "#ef4444");
+    gradient.addColorStop(1, "#7f1d1d");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(left + frontWidth * 0.08, top + frontHeight * 0.12, frontWidth * 0.84, frontHeight * 0.76);
+    ctx.strokeStyle = "#fecaca";
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.strokeRect(left + frontWidth * 0.08, top + frontHeight * 0.12, frontWidth * 0.84, frontHeight * 0.76);
+    ctx.fillStyle = "#fff";
+    ctx.font = `900 ${Math.max(8, Math.floor(15 * scale))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(o.billLabel || "END TASK", left + frontWidth * 0.5, top + frontHeight * 0.5);
+  } else if (o.billStyle === "binary") {
+    ctx.fillStyle = "#022c22";
+    ctx.fillRect(left, top, frontWidth, frontHeight);
+    ctx.strokeStyle = "#4ade80";
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.strokeRect(left + 3 * scale, top + 3 * scale, frontWidth - 6 * scale, frontHeight - 6 * scale);
+    ctx.fillStyle = "rgba(34, 197, 94, 0.2)";
+    ctx.fillRect(left + frontWidth * 0.08, top + frontHeight * 0.18, frontWidth * 0.84, frontHeight * 0.64);
+    ctx.fillStyle = "#bbf7d0";
+    ctx.font = `900 ${Math.max(9, Math.floor(19 * scale))}px monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(o.billLabel || "0101", left + frontWidth * 0.5, top + frontHeight * 0.52);
+    ctx.fillStyle = "#4ade80";
+    ctx.font = `700 ${Math.max(6, Math.floor(8 * scale))}px monospace`;
+    ctx.fillText("BIT STREAM", left + frontWidth * 0.5, top + frontHeight * 0.82);
+  } else {
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(left, top, frontWidth, frontHeight);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.strokeRect(left, top, frontWidth, frontHeight);
+    if (o.billLabel) {
+      const keyWidth = frontWidth * 0.76;
+      const keyHeight = frontHeight * 0.58;
+      const keyX = left + (frontWidth - keyWidth) * 0.5;
+      const keyY = top + (frontHeight - keyHeight) * 0.5 + Math.sin(runTime * 7 + o.lane) * frontHeight * 0.025;
+      ctx.fillStyle = o.billLabel === "ALT" ? "#7e22ce" : o.billLabel === "DEL" ? "#be123c" : "#0e7490";
+      ctx.beginPath();
+      ctx.roundRect(keyX, keyY, keyWidth, keyHeight, 5 * scale);
+      ctx.fill();
+      ctx.strokeStyle = "#cffafe";
+      ctx.lineWidth = Math.max(1, 2 * scale);
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = `900 ${Math.max(7, Math.floor(15 * scale))}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(o.billLabel, keyX + keyWidth * 0.5, keyY + keyHeight * 0.54);
+    } else {
+      const keyWidth = frontWidth * 0.24;
+      const keyHeight = frontHeight * 0.42;
+      ["CTRL", "ALT", "DEL"].forEach((label, index) => {
+        const keyX = left + frontWidth * 0.08 + index * frontWidth * 0.29;
+        const keyY = top + frontHeight * 0.28 + Math.sin(runTime * 7 + index) * frontHeight * 0.025;
+        ctx.fillStyle = index === 1 ? "#a855f7" : "#0891b2";
+        ctx.beginPath();
+        ctx.roundRect(keyX, keyY, keyWidth, keyHeight, 3 * scale);
+        ctx.fill();
+        ctx.strokeStyle = "#cffafe";
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = `900 ${Math.max(6, Math.floor(10 * scale))}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, keyX + keyWidth * 0.5, keyY + keyHeight * 0.54);
+      });
+    }
+  }
+
+  if (o.glitchTimer > 0) {
+    const alpha = Math.min(1, o.glitchTimer / 0.65);
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.lineWidth = Math.max(1, 3 * scale);
+    ctx.strokeStyle = "#00f5ff";
+    ctx.strokeRect(left - 3 * scale, top, frontWidth, frontHeight);
+    ctx.strokeStyle = "#ff00aa";
+    ctx.strokeRect(left + 3 * scale, top + 2 * scale, frontWidth, frontHeight);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(left, top + frontHeight * (0.24 + (runTime * 2 % 0.45)), frontWidth, Math.max(1, 2 * scale));
+  }
+  ctx.restore();
+}
+
 function drawObstacle(o) {
   if (o.z > MAX_VIEW_Z || o.z + o.depth < -80) return;
   const cx = (o.lane - 1) * LANE_WIDTH;
   const pF = project3D(cx, 0, o.z);
   const s = pF.scale;
   if (s <= 0.04) return;
+
+  if (o.billTrafficAmbush) {
+    ctx.save();
+    const pulse = 0.55 + Math.abs(Math.sin(runTime * 10 + o.z * 0.015)) * 0.35;
+    const trail = ctx.createLinearGradient(pF.x, pF.y - 118 * s, pF.x, pF.y - 18 * s);
+    trail.addColorStop(0, "rgba(248, 113, 113, 0)");
+    trail.addColorStop(1, `rgba(248, 113, 113, ${pulse})`);
+    ctx.strokeStyle = trail;
+    ctx.lineWidth = Math.max(2, 10 * s);
+    ctx.beginPath();
+    ctx.moveTo(pF.x, pF.y - 118 * s);
+    ctx.lineTo(pF.x, pF.y - 22 * s);
+    ctx.stroke();
+    ctx.fillStyle = "#fecaca";
+    ctx.beginPath();
+    ctx.moveTo(pF.x, pF.y - 12 * s);
+    ctx.lineTo(pF.x - 8 * s, pF.y - 28 * s);
+    ctx.lineTo(pF.x + 8 * s, pF.y - 28 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (o.billStyle) {
+    drawBillObstacle(o, cx, pF, s);
+    return;
+  }
 
   if (o.type === "black_hole") {
     const r = 130 * s;
@@ -315,6 +641,27 @@ function drawObstacle(o) {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("SLIDE", (sg.fTL.x + sg.fTR.x) * 0.5, sg.fTL.y + sh * 0.52);
   }
+
+  if (o.billTrafficAmbush) {
+    const bodyWidth = o.type === "bus" ? 124 : 116;
+    const bodyHeight = o.type === "bus" ? 154 : 82;
+    const topLeft = project3D(cx - bodyWidth * 0.5, bodyHeight, o.z);
+    const bottomRight = project3D(cx + bodyWidth * 0.5, 0, o.z);
+    const pulse = 0.6 + Math.abs(Math.sin(runTime * 10 + o.z * 0.015)) * 0.35;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = "#fb7185";
+    ctx.lineWidth = Math.max(2, 3 * s);
+    ctx.shadowColor = "#ef4444";
+    ctx.shadowBlur = 12 * s;
+    ctx.strokeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+    ctx.fillStyle = "#fee2e2";
+    ctx.font = `900 ${Math.max(6, Math.floor(12 * s))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("INCOMING", pF.x, topLeft.y - 2 * s);
+    ctx.restore();
+  }
 }
 
 function drawCoin(c) {
@@ -342,6 +689,14 @@ function drawCoin(c) {
   ctx.ellipse(0, 0, Math.max(2, r * thick), r, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = "#fef9c3"; ctx.lineWidth = Math.max(1, 2.2 * p.scale); ctx.stroke();
+  if (c.glitchTimer > 0) {
+    ctx.globalAlpha = Math.min(1, c.glitchTimer / 0.65) * 0.85;
+    ctx.strokeStyle = "#00f5ff";
+    ctx.lineWidth = Math.max(1, 2 * p.scale);
+    ctx.strokeRect(-r - 3 * p.scale, -r * 0.3, r * 2, r * 0.6);
+    ctx.strokeStyle = "#ff00aa";
+    ctx.strokeRect(-r + 3 * p.scale, -r * 0.15, r * 2, r * 0.6);
+  }
   ctx.restore();
 }
 
@@ -405,6 +760,77 @@ function drawPlayer() {
   }
 }
 
+function drawBillScreenEffects() {
+  if (billEffects.corruptionRemaining > 0) {
+    const fade = Math.min(1, billEffects.corruptionRemaining / 0.45);
+    ctx.save();
+    const bandOffset = (billEffects.corruptionElapsed * 170) % height;
+    ctx.globalAlpha = 0.2 * fade;
+    for (let band = 0; band < 5; band++) {
+      const bandY = (bandOffset + band * height / 5) % height;
+      ctx.fillStyle = band % 2 ? "#00f5ff" : "#ff00aa";
+      ctx.fillRect(0, bandY, width, 2 + band % 3);
+    }
+    ctx.globalAlpha = 1;
+
+    const bannerY = Math.max(94, horizonY * 0.72);
+    const bannerWidth = Math.min(width - 24, 420);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.92)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(width * 0.5 - bannerWidth * 0.5, bannerY - 25, bannerWidth, 50, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#67e8f9";
+    ctx.font = "900 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("COLOR CORRUPTION", width * 0.5, bannerY - 7);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "10px system-ui, sans-serif";
+    ctx.fillText("Real hazards have every detail; decoys are missing one.", width * 0.5, bannerY + 11);
+
+    if (billEffects.corruptionFlashRemaining > 0) {
+      const flash = billEffects.corruptionFlashRemaining / 0.12;
+      ctx.fillStyle = `rgba(255, 0, 170, ${0.28 * flash})`;
+      ctx.fillRect(0, 0, width, height);
+      const sweepY = height * (1 - flash);
+      ctx.fillStyle = `rgba(0, 245, 255, ${0.9 * flash})`;
+      ctx.fillRect(0, sweepY - 5, width, 10);
+    }
+    if (billEffects.corruptionRemaining < 0.45) {
+      const wipeY = height * (1 - billEffects.corruptionRemaining / 0.45);
+      ctx.fillStyle = "rgba(0, 245, 255, 0.8)";
+      ctx.fillRect(0, wipeY, width, 2);
+      ctx.fillStyle = "rgba(255, 0, 170, 0.48)";
+      for (let y = wipeY - 20; y < wipeY + 20; y += 5) ctx.fillRect(0, y, width, 1);
+    }
+    ctx.restore();
+  }
+
+  if (billEffects.ultimateShockwaveRemaining > 0 && billEffects.ultimateShockwaveLane >= 0) {
+    const progress = 1 - billEffects.ultimateShockwaveRemaining / 0.72;
+    const center = project3D((billEffects.ultimateShockwaveLane - 1) * LANE_WIDTH, 16, PLAYER_Z + 90);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - progress * 0.82);
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let ring = 0; ring < 3; ring++) {
+      ctx.ellipse(center.x, center.y, 24 + progress * width * (0.2 + ring * 0.07), 8 + progress * (20 + ring * 9), 0, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+    const wave = ctx.createLinearGradient(0, center.y - 7, 0, center.y + 7);
+    wave.addColorStop(0, "rgba(248, 113, 113, 0)");
+    wave.addColorStop(0.5, "rgba(248, 113, 113, 0.48)");
+    wave.addColorStop(1, "rgba(248, 113, 113, 0)");
+    ctx.fillStyle = wave;
+    ctx.fillRect(0, center.y - 7, width, 14);
+    ctx.restore();
+  }
+}
+
 function drawChaser() {
   if (ultActive && ultStage === 4) return;
   const active = getActiveChaser();
@@ -425,7 +851,7 @@ function drawChaser() {
       ctx.beginPath(); ctx.ellipse(cG.x, Math.min(height - 6, cG.y), 28 * cs, 9 * cs, 0, 0, Math.PI * 2); ctx.fill();
       ctx.save();
       ctx.translate(cP.x, Math.min(height - 14, cP.y - bob));
-      active.renderChaser(ctx, cs, active, { outfit, turboState, guard, castState, runTime, runPhase: player.runPhase, drawChaserAvatar, ultActive, ultStage });
+      active.renderChaser(ctx, cs, active, { outfit, turboState, guard, castState, billEffects, runTime, runPhase: player.runPhase, drawChaserAvatar, ultActive, ultStage });
       ctx.restore();
     });
     return;
@@ -443,7 +869,7 @@ function drawChaser() {
   ctx.save(); ctx.translate(p.x, Math.min(height - 14, p.y - bob));
 
   if (active && typeof active.renderChaser === "function") {
-    active.renderChaser(ctx, s, active, { outfit, turboState, guard, castState, runTime, runPhase: player.runPhase, drawChaserAvatar, ultActive, ultStage });
+    active.renderChaser(ctx, s, active, { outfit, turboState, guard, castState, billEffects, runTime, runPhase: player.runPhase, drawChaserAvatar, ultActive, ultStage });
     ctx.restore();
     return;
   }
@@ -488,6 +914,11 @@ function drawChaser() {
 function render() {
   ctx.clearRect(0, 0, width, height);
   ctx.save();
+  const active = getActiveChaser();
+  canvas.classList.toggle(
+    "bill-corruption-filter",
+    Boolean(active && active.name === "Bill Gates" && billEffects.corruptionRemaining > 0)
+  );
   if (screenShakeTimer > 0) {
     const mag = 10 * (screenShakeTimer / 0.45);
     ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
@@ -625,4 +1056,5 @@ function render() {
     });
   }
   ctx.restore();
+  drawBillScreenEffects();
 }

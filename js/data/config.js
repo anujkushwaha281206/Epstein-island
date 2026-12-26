@@ -74,6 +74,9 @@ const chaserRegistry = CHASER_IMAGES.map((entry, idx) => ({
   voice: entry.voice || null,
   abilities: Array.isArray(entry.abilities) ? entry.abilities.slice(0, 4) : [],
   ultimate: entry.ultimate || null,
+  cutsceneVariants: Array.isArray(entry.cutsceneVariants)
+    ? entry.cutsceneVariants.filter((variant) => variant && typeof variant.id === "string" && typeof variant.label === "string")
+    : [],
   escapeChallenge: typeof entry.escapeChallenge === "function" ? entry.escapeChallenge : null,
   caughtMessage: typeof entry.caughtMessage === "function" ? entry.caughtMessage : null,
   jokeBanner: entry.jokeBanner || null,

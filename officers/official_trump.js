@@ -153,6 +153,9 @@ window.OFFICERS = window.OFFICERS || [];
       hCtx.moveTo(8, -45);
       hCtx.lineTo(17, -53);
       hCtx.lineTo(26, -53);
+    } else if (gesture === "sign") {
+      hCtx.moveTo(8, -45);
+      hCtx.lineTo(12, -34);
     } else {
       hCtx.moveTo(8, -45);
       hCtx.lineTo(17, -31 - stride * 0.35);
@@ -193,51 +196,28 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.fillRect(0, H - 30, W, 30);
 
         const p = Math.min(1, t / 1.8);
+        const rollX = 72 + p * 82;
+        const rollW = 24 + p * 54;
+        const rollH = 26 + p * 8;
+        const rollCenterX = rollX + rollW * 0.15;
+        const rollCenterY = H - 28 - rollH * 0.5;
+        const captureProgress = Math.max(0, Math.min(1, (p - 0.18) / 0.62));
+        const captureEase = captureProgress * captureProgress * (3 - 2 * captureProgress);
+        const orbitAngle = captureEase * Math.PI * 1.5;
+        const orbitX = rollCenterX + Math.cos(orbitAngle) * rollW * 0.46;
+        const orbitY = rollCenterY + Math.sin(orbitAngle) * rollH * 0.42;
+        const runnerStartX = 186;
+        const runnerX = runnerStartX + (orbitX - runnerStartX) * captureEase;
+        const runnerY = H - 42 + (orbitY - (H - 42)) * captureEase;
+        const runnerSpin = orbitAngle + Math.sin(t * 16) * 0.08;
+        const runnerScale = 1 - captureEase * 0.3;
+        const runnerAlpha = 1 - captureEase;
+
         // Back layer of the unrolled Red Carpet
         hCtx.fillStyle = "#991b1b";
         hCtx.fillRect(68, H - 36, 134, 8);
 
-        // Animated Runner spinning & getting pulled into the rolling carpet
-        const rollX = 72 + p * 82;
-        const runnerStartX = 186;
-        const runnerX = p < 0.7 ? runnerStartX - p * 40 : rollX + 18;
-        const runnerSpin = p * Math.PI * 5;
-
-        hCtx.save();
-        hCtx.translate(runnerX, H - 42);
-        hCtx.rotate(runnerSpin);
-        // Runner kicking legs
-        hCtx.strokeStyle = "#1d4ed8";
-        hCtx.lineWidth = 4;
-        hCtx.lineCap = "round";
-        hCtx.beginPath();
-        hCtx.moveTo(-4, 6); hCtx.lineTo(-10, 14);
-        hCtx.moveTo(4, 6);  hCtx.lineTo(10, 14);
-        hCtx.stroke();
-        // Runner orange hoodie torso
-        hCtx.fillStyle = "#f97316";
-        hCtx.beginPath();
-        hCtx.roundRect(-8, -8, 16, 16, 4);
-        hCtx.fill();
-        // Runner head with panicked eyes
-        hCtx.fillStyle = "#f6c69d";
-        hCtx.beginPath();
-        hCtx.arc(0, -13, 7, 0, Math.PI * 2);
-        hCtx.fill();
-        hCtx.fillStyle = "#facc15";
-        hCtx.beginPath();
-        hCtx.arc(0, -15, 7, Math.PI, 0);
-        hCtx.fill();
-        hCtx.fillStyle = "#0f172a";
-        hCtx.beginPath();
-        hCtx.arc(-2.2, -13, 1.2, 0, Math.PI * 2);
-        hCtx.arc(2.2, -13, 1.2, 0, Math.PI * 2);
-        hCtx.fill();
-        hCtx.restore();
-
         // Red Carpet roll cylinder growing & wrapping over the runner
-        const rollW = 24 + p * 54;
-        const rollH = 26 + p * 8;
         hCtx.fillStyle = "#dc2626";
         hCtx.strokeStyle = "#fde047";
         hCtx.lineWidth = 2;
@@ -252,6 +232,38 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.beginPath();
         hCtx.arc(rollX - rollW * 0.35 + 8, H - 28 - rollH * 0.5, 6, 0, Math.PI * 1.7);
         hCtx.stroke();
+
+        // The runner tumbles around the moving roll, then shrinks into the wrap.
+        hCtx.save();
+        hCtx.globalAlpha = runnerAlpha;
+        hCtx.translate(runnerX, runnerY);
+        hCtx.rotate(runnerSpin);
+        hCtx.scale(runnerScale, runnerScale);
+        hCtx.strokeStyle = "#1d4ed8";
+        hCtx.lineWidth = 4;
+        hCtx.lineCap = "round";
+        hCtx.beginPath();
+        hCtx.moveTo(-4, 6); hCtx.lineTo(-10, 14);
+        hCtx.moveTo(4, 6); hCtx.lineTo(10, 14);
+        hCtx.stroke();
+        hCtx.fillStyle = "#f97316";
+        hCtx.beginPath();
+        hCtx.roundRect(-8, -8, 16, 16, 4);
+        hCtx.fill();
+        hCtx.fillStyle = "#f6c69d";
+        hCtx.beginPath();
+        hCtx.arc(0, -13, 7, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.fillStyle = "#facc15";
+        hCtx.beginPath();
+        hCtx.arc(0, -15, 7, Math.PI, 0);
+        hCtx.fill();
+        hCtx.fillStyle = "#0f172a";
+        hCtx.beginPath();
+        hCtx.arc(-2.2, -13, 1.2, 0, Math.PI * 2);
+        hCtx.arc(2.2, -13, 1.2, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.restore();
 
         // Runner head still peeking & wobbling out of the right end of the roll
         const wobbleY = Math.sin(t * 24) * 1.5;
@@ -529,7 +541,8 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.fillStyle = "#334155";
         hCtx.fillRect(0, H - 30, W, 30);
 
-        const p = Math.min(1, t / 1.4);
+        const arrival = Math.min(1, t / 1.35);
+        const p = arrival * arrival * (3 - 2 * arrival);
         drawMiniGolfCart(hCtx, -30 + p * 170, H - 22, 0.95, entry, drawChaserAvatar, t);
 
         hCtx.fillStyle = "rgba(15,23,42,0.82)";
@@ -537,48 +550,97 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.fillStyle = "#fde047";
         hCtx.font = "bold 11px system-ui, sans-serif";
         hCtx.textAlign = "left";
-        hCtx.fillText("1. Pulling up in the Gold Cart...", 14, 23);
+        hCtx.fillText("1. Gold cart arrival...", 14, 23);
       } else if (t < 4.2) {
         const bg = hCtx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, "#1e1b4b");
-        bg.addColorStop(1, "#b45309");
+        bg.addColorStop(0, "#172554");
+        bg.addColorStop(1, "#451a03");
         hCtx.fillStyle = bg;
         hCtx.fillRect(0, 0, W, H);
 
-        for (let i = 0; i < 18; i++) {
-          hCtx.fillStyle = i % 2 === 0 ? "#fde047" : "#ef4444";
-          const cx = (i * 31 + t * 40) % W;
-          const cy = (i * 23 + t * 65) % H;
-          hCtx.fillRect(cx, cy, 4, 4);
+        hCtx.fillStyle = "rgba(2, 6, 23, 0.38)";
+        hCtx.fillRect(14, 12, W - 28, 59);
+        for (let i = 0; i < 4; i++) {
+          hCtx.fillStyle = i % 2 === 0 ? "#1e3a8a" : "#7c2d12";
+          hCtx.fillRect(26 + i * 58, 23, 43, 37);
+          hCtx.strokeStyle = "#facc15";
+          hCtx.lineWidth = 1;
+          hCtx.strokeRect(26 + i * 58, 23, 43, 37);
         }
 
-        drawTrumpCutsceneFigure(hCtx, W * 0.5, H - 40, 1.05, entry, drawChaserAvatar, t * 3, "point");
+        drawTrumpCutsceneFigure(hCtx, W * 0.5, H - 40, 1.05, entry, drawChaserAvatar, t * 3, "sign");
 
-        // Mahogany desk with gold trim
+        // Mahogany desk and the contract Trump signs before the firing stamp.
         hCtx.fillStyle = "#451a03";
         hCtx.fillRect(40, H - 50, W - 80, 50);
         hCtx.fillStyle = "#facc15";
         hCtx.fillRect(40, H - 50, W - 80, 5);
+        hCtx.fillStyle = "#f8fafc";
+        hCtx.strokeStyle = "#cbd5e1";
+        hCtx.lineWidth = 1;
+        hCtx.beginPath();
+        hCtx.roundRect(108, H - 69, 74, 19, 2);
+        hCtx.fill();
+        hCtx.stroke();
+        hCtx.fillStyle = "#334155";
+        hCtx.font = "bold 5px system-ui, sans-serif";
+        hCtx.textAlign = "left";
+        hCtx.fillText("DEAL AGREEMENT", 113, H - 63);
+        hCtx.strokeStyle = "#94a3b8";
+        hCtx.lineWidth = 0.6;
+        hCtx.beginPath();
+        hCtx.moveTo(113, H - 59);
+        hCtx.lineTo(177, H - 59);
+        hCtx.stroke();
 
-        // Pointing arm toward camera
+        const signProgress = Math.max(0, Math.min(1, (t - 2.42) / 1.2));
+        const signaturePoints = [
+          [116, H - 54], [120, H - 61], [123, H - 52], [127, H - 59],
+          [131, H - 54], [137, H - 60], [142, H - 53], [147, H - 57],
+          [153, H - 54], [160, H - 59], [168, H - 53]
+        ];
+        const pointsToDraw = Math.floor(signProgress * (signaturePoints.length - 1));
+        if (pointsToDraw > 0) {
+          hCtx.strokeStyle = "#1d4ed8";
+          hCtx.lineWidth = 1.4;
+          hCtx.lineCap = "round";
+          hCtx.beginPath();
+          hCtx.moveTo(signaturePoints[0][0], signaturePoints[0][1]);
+          for (let i = 1; i <= pointsToDraw; i++) {
+            hCtx.lineTo(signaturePoints[i][0], signaturePoints[i][1]);
+          }
+          hCtx.stroke();
+        }
+
+        const penX = 116 + signProgress * 52;
+        const penY = H - 57 + Math.sin(t * 25) * (signProgress < 1 ? 1 : 0);
         hCtx.strokeStyle = "#1e3a8a";
-        hCtx.lineWidth = 7;
+        hCtx.lineWidth = 6;
         hCtx.lineCap = "round";
         hCtx.beginPath();
-        hCtx.moveTo(W * 0.5 + 14, H - 62);
-        hCtx.lineTo(W * 0.5 + 42 + Math.sin(t * 16) * 5, H - 52);
+        hCtx.moveTo(W * 0.5 + 8, H - 85);
+        hCtx.lineTo(W * 0.5 + 15, H - 70);
+        hCtx.lineTo(penX, penY);
         hCtx.stroke();
         hCtx.fillStyle = "#f6c69d";
         hCtx.beginPath();
-        hCtx.arc(W * 0.5 + 45 + Math.sin(t * 16) * 5, H - 52, 4.5, 0, Math.PI * 2);
+        hCtx.arc(penX, penY, 4.5, 0, Math.PI * 2);
         hCtx.fill();
+        hCtx.save();
+        hCtx.translate(penX + 2, penY - 3);
+        hCtx.rotate(-0.35);
+        hCtx.fillStyle = "#0f172a";
+        hCtx.fillRect(-1, -7, 2.5, 10);
+        hCtx.fillStyle = "#38bdf8";
+        hCtx.fillRect(-1, -7, 2.5, 2);
+        hCtx.restore();
 
         hCtx.fillStyle = "rgba(15,23,42,0.82)";
         hCtx.fillRect(8, 8, 200, 22);
-        hCtx.fillStyle = "#f87171";
+        hCtx.fillStyle = "#fde047";
         hCtx.font = "bold 11px system-ui, sans-serif";
         hCtx.textAlign = "left";
-        hCtx.fillText("2. Dramatic Boardroom Point...", 14, 23);
+        hCtx.fillText("2. Signing the deal...", 14, 23);
       } else {
         const p = Math.min(1, (t - 4.2) / 1.8);
         const impact = Math.max(0, 1 - p / 0.18);
@@ -820,7 +882,10 @@ window.OFFICERS = window.OFFICERS || [];
     const isGameOverFn = (helpers && helpers.isGameOver) || (() => true);
 
     stopTrumpCutscene();
-    activeCutsceneOption = Math.floor(Math.random() * 3);
+    const variants = Array.isArray(entry.cutsceneVariants) ? entry.cutsceneVariants : [];
+    const requestedVariant = helpers && helpers.cutsceneVariant;
+    const requestedOption = variants.findIndex((variant) => variant.id === requestedVariant);
+    activeCutsceneOption = requestedOption >= 0 ? requestedOption : Math.floor(Math.random() * 3);
 
     const bannerMap = [
       {
@@ -1418,6 +1483,11 @@ window.OFFICERS = window.OFFICERS || [];
 
     renderChaser: renderTrumpChaser,
     renderUltBarrage: renderHormuzTanker,
+    cutsceneVariants: [
+      { id: "red-carpet", label: "Red Carpet → Hormuz" },
+      { id: "golf-cart", label: "Gold Cart → Signing → You're Fired" },
+      { id: "tariff-bill", label: "1000% Tariff" }
+    ],
     startCutscene: startTrumpCutscene,
     stopCutscene: stopTrumpCutscene
   });

@@ -3,25 +3,65 @@
 /*********************************************************************
  * 10. CONTROLS
  *********************************************************************/
+function applyBillLaneInput(direction) {
+  if (gameState !== STATE.PLAYING) return;
+  if (direction < 0 && player.lane > 0) {
+    player.lane--;
+    SoundFX.lane();
+  } else if (direction > 0 && player.lane < 2) {
+    player.lane++;
+    SoundFX.lane();
+  }
+}
+
+function queueBillLaneInput(direction) {
+  if (!billEffects.updateActive) return false;
+  billEffects.pendingLaneInputs.push({ direction, remaining: 0.35 });
+  billEffects.updateJitterTimer = 0.25;
+  const dialog = document.getElementById("billUpdateDialog");
+  if (dialog) {
+    dialog.classList.remove("bill-update-jitter");
+    void dialog.offsetWidth;
+    dialog.classList.add("bill-update-jitter");
+  }
+  return true;
+}
+
+function queueBillTaskManagerInput(action) {
+  const active = getActiveChaser();
+  if (!ultActive || ultStage !== 1 || !active || active.name !== "Bill Gates") return false;
+  billEffects.pendingControls.push({ action, remaining: 1 });
+  return true;
+}
+
+function applyBillTaskManagerInput(action) {
+  if (action === "left") {
+    if (execOrderTimer > 0 && execOrderType === "no_left") { showToast("NO LEFT order active!"); return; }
+    applyBillLaneInput(-1);
+  } else if (action === "right") {
+    if (execOrderTimer > 0 && execOrderType === "no_right") { showToast("NO RIGHT order active!"); return; }
+    applyBillLaneInput(1);
+  } else if (action === "jump") doJump(true);
+  else if (action === "slide") doSlide(true);
+}
+
 function moveLeft(fromReverse = false) {
   if (gameState !== STATE.PLAYING) return;
   if (!fromReverse && execOrderTimer > 0 && execOrderType === "reverse_controls") { moveRight(true); return; }
   if (execOrderTimer > 0 && execOrderType === "no_left") { showToast("NO LEFT order active!"); return; }
-  if (player.lane > 0) {
-    player.lane--;
-    SoundFX.lane();
-  }
+  if (queueBillTaskManagerInput("left")) return;
+  if (queueBillLaneInput(-1)) return;
+  applyBillLaneInput(-1);
 }
 function moveRight(fromReverse = false) {
   if (gameState !== STATE.PLAYING) return;
   if (!fromReverse && execOrderTimer > 0 && execOrderType === "reverse_controls") { moveLeft(true); return; }
   if (execOrderTimer > 0 && execOrderType === "no_right") { showToast("NO RIGHT order active!"); return; }
-  if (player.lane < 2) {
-    player.lane++;
-    SoundFX.lane();
-  }
+  if (queueBillTaskManagerInput("right")) return;
+  if (queueBillLaneInput(1)) return;
+  applyBillLaneInput(1);
 }
-function doJump() {
+function doJump(fromDelayed = false) {
   if (gameState === STATE.MINI_EVENT) {
     mashBreakFree();
     return;
@@ -30,6 +70,7 @@ function doJump() {
     showToast("NO JUMPING order active!");
     return;
   }
+  if (!fromDelayed && gameState === STATE.PLAYING && !player.isJumping && queueBillTaskManagerInput("jump")) return;
   if (gameState === STATE.PLAYING && !player.isJumping) {
     player.isJumping = true;
     player.isSliding = false;
@@ -37,12 +78,13 @@ function doJump() {
     SoundFX.jump();
   }
 }
-function doSlide() {
+function doSlide(fromDelayed = false) {
   if (gameState !== STATE.PLAYING) return;
   if (execOrderTimer > 0 && execOrderType === "no_slide") {
     showToast("NO SLIDING order active!");
     return;
   }
+  if (!fromDelayed && queueBillTaskManagerInput("slide")) return;
   if (player.isJumping) player.vy = -780;
   player.isSliding = true;
   player.slideTimer = 0.65;
