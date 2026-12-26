@@ -601,7 +601,7 @@ window.OFFICERS = window.OFFICERS || [];
         ctx.font = "10px monospace";
         ctx.fillText("Your PC ran into a problem.", 30, 66);
         ctx.fillText("Stop code: BILL_GATES_CAUGHT_YOU", 30, 84);
-        ctx.fillText("Restarting Highway Dash...", 30, 111);
+        ctx.fillText("Restarting Unc Run...", 30, 111);
       }
     } else if (option === 1) {
       if (t < 2.2) {

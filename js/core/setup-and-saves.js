@@ -20,13 +20,24 @@ const miniEventScreen = document.getElementById("miniEventScreen");
 const gameOverScreen = document.getElementById("gameOverScreen");
 const settingsModal = document.getElementById("settingsModal");
 
-const HIGH_SCORE_KEY = "highway_dash_high_score_v1";
-const COINS_BANK_KEY = "highway_dash_coins_json_v1";
+const UNC_RUN_HIGH_SCORE_KEY = "unc_run_high_score_v1";
+const UNC_RUN_COINS_BANK_KEY = "unc_run_coins_json_v1";
+const LEGACY_HIGHWAY_DASH_HIGH_SCORE_KEY = "highway_dash_high_score_v1";
+const LEGACY_HIGHWAY_DASH_COINS_BANK_KEY = "highway_dash_coins_json_v1";
 let highScore = 0;
 let coinBank = { totalCoins: 0, lastRunCoins: 0, runsPlayed: 0, updatedAt: new Date().toISOString() };
+
+function readStorageValueWithMigration(key, legacyKey) {
+  const savedValue = localStorage.getItem(key);
+  if (savedValue !== null) return savedValue;
+  const legacyValue = localStorage.getItem(legacyKey);
+  if (legacyValue !== null) localStorage.setItem(key, legacyValue);
+  return legacyValue;
+}
+
 try {
-  highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0) || 0;
-  const savedBank = localStorage.getItem(COINS_BANK_KEY);
+  highScore = Number(readStorageValueWithMigration(UNC_RUN_HIGH_SCORE_KEY, LEGACY_HIGHWAY_DASH_HIGH_SCORE_KEY) || 0) || 0;
+  const savedBank = readStorageValueWithMigration(UNC_RUN_COINS_BANK_KEY, LEGACY_HIGHWAY_DASH_COINS_BANK_KEY);
   if (savedBank) coinBank = { ...coinBank, ...JSON.parse(savedBank) };
 } catch (e) {
   highScore = 0;
@@ -39,7 +50,7 @@ function saveCoinBank(runCoins) {
   coinBank.runsPlayed = (Number(coinBank.runsPlayed) || 0) + 1;
   coinBank.updatedAt = new Date().toISOString();
   try {
-    localStorage.setItem(COINS_BANK_KEY, JSON.stringify(coinBank, null, 2));
+    localStorage.setItem(UNC_RUN_COINS_BANK_KEY, JSON.stringify(coinBank, null, 2));
   } catch (e) {}
   const shopCoinsEl = document.getElementById("shopTotalCoins");
   if (shopCoinsEl) shopCoinsEl.textContent = coinBank.totalCoins.toLocaleString();
@@ -51,12 +62,12 @@ function exportCoinBankJSON() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "highway_dash_coins.json";
+    a.download = "unc_run_coins.json";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("Exported highway_dash_coins.json!");
+    showToast("Exported unc_run_coins.json!");
   } catch (e) {
     showToast("Could not export JSON.");
   }
