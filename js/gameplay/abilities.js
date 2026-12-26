@@ -61,6 +61,10 @@ function buildAbilityContext() {
       });
     },
     taxPlayerIfInLane: (laneIdx, amount) => {
+      if (devHacks.godMode) {
+        showToast("DEV GOD MODE — tariff ignored!");
+        return;
+      }
       const lanes = Array.isArray(laneIdx) ? laneIdx : [laneIdx];
       if (lanes.includes(player.lane)) {
         const fromPt = project3D((player.lane - 1) * LANE_WIDTH, 60, PLAYER_Z);

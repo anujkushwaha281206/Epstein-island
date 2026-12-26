@@ -4,7 +4,7 @@ let lastTime = performance.now();
 function gameLoop(now) {
   const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
-  update(dt);
+  update(dt * devHacks.timeScale);
   render();
   requestAnimationFrame(gameLoop);
 }
@@ -40,10 +40,53 @@ document.getElementById("devOptionsBtn").addEventListener("click", () => {
   else settingsModal.classList.add("hidden");
 });
 document.getElementById("exportCoinsJsonBtn").addEventListener("click", exportCoinBankJSON);
-document.getElementById("debugTriggerUltBtn").addEventListener("click", () => {
+function prepareDebugRun() {
   if (gameState === STATE.START || gameState === STATE.GAME_OVER) startGame();
   else if (gameState === STATE.PAUSED) togglePause();
+  if (gameState === STATE.PLAYING) return true;
+  showToast("Finish the current escape event before using this test.");
+  return false;
+}
+
+document.getElementById("devTriggerUltBtn").addEventListener("click", () => {
+  if (!prepareDebugRun()) return;
+  markDevCheatUsed();
   startOfficerUltimateNow();
+});
+document.getElementById("devGodMode").addEventListener("change", (event) => {
+  devHacks.godMode = event.target.checked;
+  if (gameState === STATE.PLAYING && devHacks.godMode) markDevCheatUsed();
+  updateDebugTelemetry(true);
+  showToast(`God mode ${devHacks.godMode ? "ON" : "OFF"}.`);
+});
+document.getElementById("devInfiniteCoins").addEventListener("change", (event) => {
+  devHacks.infiniteCoins = event.target.checked;
+  if (gameState === STATE.PLAYING && devHacks.infiniteCoins) markDevCheatUsed();
+  if (devHacks.infiniteCoins && gameState === STATE.PLAYING) coins = 9999;
+  updateHUD();
+  updateDebugTelemetry(true);
+  showToast(`Infinite run coins ${devHacks.infiniteCoins ? "ON" : "OFF"}.`);
+});
+const devTimeScaleInput = document.getElementById("devTimeScale");
+const devSpeedValue = document.getElementById("devSpeedValue");
+devTimeScaleInput.addEventListener("input", () => {
+  devHacks.timeScale = Number(devTimeScaleInput.value);
+  devSpeedValue.textContent = `${devHacks.timeScale.toFixed(2)}x`;
+  if (gameState === STATE.PLAYING && devHacks.timeScale !== 1) markDevCheatUsed();
+  updateDebugTelemetry(true);
+});
+document.getElementById("devAddCoinsBtn").addEventListener("click", () => {
+  if (!prepareDebugRun()) return;
+  coins += 100;
+  markDevCheatUsed();
+  updateHUD();
+  showToast("+100 test coins.");
+});
+document.getElementById("devSpawnObstacleBtn").addEventListener("click", () => {
+  if (!prepareDebugRun()) return;
+  const lane = Number(document.getElementById("devObstacleLane").value);
+  spawnDevObstacle(document.getElementById("devObstacleType").value, lane);
+  updateDebugTelemetry(true);
 });
 document.getElementById("startPrevBtn").addEventListener("click", () => cycleChaser(-1));
 document.getElementById("startNextBtn").addEventListener("click", () => cycleChaser(1));
@@ -120,10 +163,6 @@ function setDisplayMode(mode) {
 }
 modeFaceBtn.addEventListener("click", () => setDisplayMode("face"));
 modeCutoutBtn.addEventListener("click", () => setDisplayMode("cutout"));
-
-document.querySelectorAll(".voice-test-btn").forEach((btn) => {
-  btn.addEventListener("click", () => VoiceFX.play(btn.getAttribute("data-voice")));
-});
 
 document.getElementById("customImageInput").addEventListener("change", (e) => {
   try {

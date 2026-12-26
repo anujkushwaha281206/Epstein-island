@@ -3,22 +3,216 @@
 /*********************************************************************
  * 12. 3D-EXTRUDED HIGHWAY RENDERER
  *********************************************************************/
+function drawDistantCity() {
+  const baseY = horizonY + height * 0.09;
+  const isNight = ultActive;
+  ctx.save();
+
+  ctx.fillStyle = isNight ? "rgba(13, 20, 42, 0.82)" : "rgba(45, 75, 91, 0.44)";
+  ctx.beginPath();
+  ctx.moveTo(0, baseY);
+  ctx.quadraticCurveTo(width * 0.12, baseY - height * 0.12, width * 0.23, baseY - height * 0.025);
+  ctx.quadraticCurveTo(width * 0.4, baseY - height * 0.17, width * 0.52, baseY - height * 0.04);
+  ctx.quadraticCurveTo(width * 0.74, baseY - height * 0.2, width, baseY - height * 0.02);
+  ctx.lineTo(width, baseY + height * 0.09);
+  ctx.lineTo(0, baseY + height * 0.09);
+  ctx.closePath();
+  ctx.fill();
+
+  const layerBase = baseY + height * 0.09;
+  const blockWidth = Math.max(34, width / 25);
+  const count = Math.ceil(width / blockWidth) + 1;
+  for (let i = 0; i < count; i++) {
+    const x = i * blockWidth - 8;
+    const w = blockWidth * (0.68 + (i % 3) * 0.07);
+    const h = height * (0.045 + ((i * 7) % 11) * 0.009);
+    const top = layerBase - h;
+    ctx.fillStyle = isNight
+      ? (i % 2 ? "#111a32" : "#18213a")
+      : (i % 2 ? "#52717c" : "#405e6c");
+    ctx.fillRect(x, top, w, layerBase - top);
+    ctx.fillStyle = isNight ? "rgba(255, 204, 112, 0.42)" : "rgba(255, 229, 170, 0.26)";
+    const columns = Math.max(1, Math.floor(w / 12));
+    const rows = Math.max(1, Math.floor(h / 16));
+    for (let col = 0; col < columns; col++) {
+      for (let row = 0; row < rows; row++) {
+        if ((i + col * 2 + row) % 4 === 0) continue;
+        ctx.fillRect(x + 5 + col * 12, top + 7 + row * 16, 4, 6);
+      }
+    }
+    if (i % 5 === 2) {
+      ctx.fillStyle = isNight ? "#26304a" : "#617d85";
+      ctx.fillRect(x + w * 0.42, top - height * 0.025, w * 0.16, height * 0.025);
+    }
+  }
+
+  const haze = ctx.createLinearGradient(0, horizonY, 0, layerBase + height * 0.1);
+  haze.addColorStop(0, "rgba(242, 190, 140, 0)");
+  haze.addColorStop(1, isNight ? "rgba(15, 23, 42, 0.26)" : "rgba(217, 220, 188, 0.26)");
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, horizonY, width, height * 0.24);
+  ctx.restore();
+}
+
+function drawRoadSurface(isTrumpUlt) {
+  const nearZ = -100;
+  const farZ = MAX_VIEW_Z;
+  const leftNear = project3D(-ROAD_HALF_WIDTH, 0, nearZ);
+  const rightNear = project3D(ROAD_HALF_WIDTH, 0, nearZ);
+  const leftFar = project3D(-ROAD_HALF_WIDTH, 0, farZ);
+  const rightFar = project3D(ROAD_HALF_WIDTH, 0, farZ);
+
+  const shadowNearLeft = project3D(-ROAD_HALF_WIDTH - 25, 0, nearZ);
+  const shadowNearRight = project3D(ROAD_HALF_WIDTH + 25, 0, nearZ);
+  const shadowFarLeft = project3D(-ROAD_HALF_WIDTH - 25, 0, farZ);
+  const shadowFarRight = project3D(ROAD_HALF_WIDTH + 25, 0, farZ);
+  ctx.fillStyle = "rgba(4, 15, 22, 0.3)";
+  ctx.beginPath();
+  ctx.moveTo(shadowFarLeft.x, shadowFarLeft.y);
+  ctx.lineTo(shadowFarRight.x, shadowFarRight.y);
+  ctx.lineTo(shadowNearRight.x, shadowNearRight.y);
+  ctx.lineTo(shadowNearLeft.x, shadowNearLeft.y);
+  ctx.closePath();
+  ctx.fill();
+
+  [-1, 1].forEach((side) => {
+    const innerFar = project3D(side * ROAD_HALF_WIDTH, 0, farZ);
+    const innerNear = project3D(side * ROAD_HALF_WIDTH, 0, nearZ);
+    const outerFar = project3D(side * (ROAD_HALF_WIDTH + 42), 0, farZ);
+    const outerNear = project3D(side * (ROAD_HALF_WIDTH + 42), 0, nearZ);
+    const shoulder = ctx.createLinearGradient(0, horizonY, 0, height);
+    shoulder.addColorStop(0, "#b4a98a");
+    shoulder.addColorStop(0.35, "#8e876f");
+    shoulder.addColorStop(1, "#595b50");
+    ctx.fillStyle = shoulder;
+    ctx.beginPath();
+    ctx.moveTo(innerFar.x, innerFar.y);
+    ctx.lineTo(outerFar.x, outerFar.y);
+    ctx.lineTo(outerNear.x, outerNear.y);
+    ctx.lineTo(innerNear.x, innerNear.y);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  ctx.beginPath();
+  ctx.moveTo(leftFar.x, leftFar.y);
+  ctx.lineTo(rightFar.x, rightFar.y);
+  ctx.lineTo(rightNear.x, rightNear.y);
+  ctx.lineTo(leftNear.x, leftNear.y);
+  ctx.closePath();
+  const asphalt = ctx.createLinearGradient(0, horizonY, 0, height);
+  if (isTrumpUlt && ultStage >= 2) {
+    asphalt.addColorStop(0, "#22607a");
+    asphalt.addColorStop(0.4, "#123f5d");
+    asphalt.addColorStop(1, "#09283e");
+  } else if (ultActive) {
+    asphalt.addColorStop(0, "#514260");
+    asphalt.addColorStop(0.38, "#303044");
+    asphalt.addColorStop(1, "#1a202f");
+  } else {
+    asphalt.addColorStop(0, "#58636a");
+    asphalt.addColorStop(0.34, "#39454d");
+    asphalt.addColorStop(1, "#202832");
+  }
+  ctx.fillStyle = asphalt;
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  const sheen = ctx.createLinearGradient(width * 0.22, 0, width * 0.78, 0);
+  sheen.addColorStop(0, "rgba(255, 255, 255, 0.02)");
+  sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.075)");
+  sheen.addColorStop(1, "rgba(255, 255, 255, 0.015)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, horizonY, width, height - horizonY);
+
+  const textureSpacing = 92;
+  const textureOffset = roadScroll % textureSpacing;
+  for (let z = MAX_VIEW_Z - textureOffset, row = 0; z > -80; z -= textureSpacing, row++) {
+    const fade = Math.min(0.065, project3D(0, 0, z).scale * 0.08);
+    for (let lane = 0; lane < 3; lane++) {
+      const laneX = (lane - 1) * LANE_WIDTH;
+      const sideOffset = ((row * 19 + lane * 31) % 43) - 21;
+      const point = project3D(laneX + sideOffset, 0, z);
+      const length = (10 + (row % 4) * 5) * point.scale;
+      ctx.strokeStyle = `rgba(220, 230, 232, ${fade})`;
+      ctx.lineWidth = Math.max(0.5, point.scale);
+      ctx.beginPath();
+      ctx.moveTo(point.x - length, point.y);
+      ctx.lineTo(point.x + length, point.y - point.scale * 1.2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  [-1, 1].forEach((side) => {
+    const edgeFar = project3D(side * (ROAD_HALF_WIDTH - 8), 0, farZ);
+    const edgeNear = project3D(side * (ROAD_HALF_WIDTH - 8), 0, nearZ);
+    ctx.strokeStyle = "rgba(255, 239, 193, 0.82)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(edgeFar.x, edgeFar.y);
+    ctx.lineTo(edgeNear.x, edgeNear.y);
+    ctx.stroke();
+
+    const markerSpacing = 190;
+    const markerOffset = roadScroll % markerSpacing;
+    for (let z = MAX_VIEW_Z - markerOffset, marker = 0; z > -80; z -= markerSpacing, marker++) {
+      const post = project3D(side * (ROAD_HALF_WIDTH + 17), 5, z);
+      const radius = Math.max(1, 3.5 * post.scale);
+      ctx.fillStyle = marker % 2 ? "#e8d99b" : "#d8f4ed";
+      ctx.beginPath();
+      ctx.ellipse(post.x, post.y, radius, radius * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  const dashSpacing = 140;
+  const dashLen = 68;
+  const offset = roadScroll % dashSpacing;
+  [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5].forEach((lineX) => {
+    for (let z = MAX_VIEW_Z - offset; z > -80; z -= dashSpacing) {
+      const p1 = project3D(lineX - 5, 0, z);
+      const p2 = project3D(lineX + 5, 0, z);
+      const p3 = project3D(lineX + 5, 0, z + dashLen);
+      const p4 = project3D(lineX - 5, 0, z + dashLen);
+      ctx.fillStyle = "rgba(8, 18, 24, 0.34)";
+      ctx.beginPath();
+      ctx.moveTo(p1.x + 1, p1.y + 2);
+      ctx.lineTo(p2.x + 1, p2.y + 2);
+      ctx.lineTo(p3.x + 1, p3.y + 2);
+      ctx.lineTo(p4.x + 1, p4.y + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  });
+}
+
 function drawSkyAndRoad() {
   const active = getActiveChaser();
   const isTrumpUlt = ultActive && active && active.name === "Trump";
   const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
   if (isTrumpUlt) {
-    sky.addColorStop(0, "#1e1b4b");
-    sky.addColorStop(0.55, "#c2410c");
-    sky.addColorStop(1, "#facc15");
+    sky.addColorStop(0, "#101a3a");
+    sky.addColorStop(0.52, "#b55443");
+    sky.addColorStop(1, "#ffd078");
   } else if (ultActive) {
-    sky.addColorStop(0, "#020617");
-    sky.addColorStop(0.58, "#3b0764");
-    sky.addColorStop(1, "#581c87");
+    sky.addColorStop(0, "#080d22");
+    sky.addColorStop(0.58, "#322b63");
+    sky.addColorStop(1, "#8c4e91");
   } else {
-    sky.addColorStop(0, "#0284c7");
-    sky.addColorStop(0.58, "#38bdf8");
-    sky.addColorStop(1, "#e0f2fe");
+    sky.addColorStop(0, "#12314a");
+    sky.addColorStop(0.48, "#347b91");
+    sky.addColorStop(0.82, "#e5a477");
+    sky.addColorStop(1, "#ffe1a8");
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, horizonY + 2);
@@ -32,17 +226,21 @@ function drawSkyAndRoad() {
     }
   } else {
     const sunX = width * 0.78;
-    const sunY = horizonY * 0.36;
-    const sun = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 96);
-    sun.addColorStop(0, "rgba(254,249,195,0.95)");
-    sun.addColorStop(0.45, "rgba(253,224,71,0.38)");
-    sun.addColorStop(1, "rgba(253,224,71,0)");
+    const sunY = horizonY * 0.43;
+    const sun = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.min(150, width * 0.12));
+    sun.addColorStop(0, "rgba(255, 249, 218, 0.98)");
+    sun.addColorStop(0.35, "rgba(255, 218, 156, 0.42)");
+    sun.addColorStop(1, "rgba(255, 204, 128, 0)");
     ctx.fillStyle = sun;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 96, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, Math.min(150, width * 0.12), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 247, 218, 0.72)";
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, Math.max(18, Math.min(34, width * 0.025)), 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillStyle = "rgba(255, 248, 238, 0.74)";
     clouds.forEach((c) => {
       const cx = c.x * width;
       const cy = c.y * height;
@@ -52,29 +250,24 @@ function drawSkyAndRoad() {
       ctx.arc(cx + r * 0.9, cy + r * 0.14, r * 0.75, 0, Math.PI * 2);
       ctx.arc(cx - r * 0.9, cy + r * 0.18, r * 0.7, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = "rgba(83, 108, 129, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + r * 0.28, r * 1.55, r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 248, 238, 0.74)";
     });
   }
 
   const grass = ctx.createLinearGradient(0, horizonY, 0, height);
-  grass.addColorStop(0, "#15803d");
-  grass.addColorStop(0.4, "#16a34a");
-  grass.addColorStop(1, "#14532d");
+  grass.addColorStop(0, "#74935f");
+  grass.addColorStop(0.18, "#547c51");
+  grass.addColorStop(0.52, "#315e43");
+  grass.addColorStop(1, "#183c37");
   ctx.fillStyle = grass;
   ctx.fillRect(0, horizonY, width, height - horizonY);
 
-  const fL = project3D(-ROAD_HALF_WIDTH, 0, -100);
-  const fR = project3D(ROAD_HALF_WIDTH, 0, -100);
-  const bL = project3D(-ROAD_HALF_WIDTH, 0, MAX_VIEW_Z);
-  const bR = project3D(ROAD_HALF_WIDTH, 0, MAX_VIEW_Z);
-
-  ctx.fillStyle = (isTrumpUlt && ultStage >= 2) ? "#0369a1" : "#334155";
-  ctx.beginPath();
-  ctx.moveTo(bL.x, bL.y);
-  ctx.lineTo(bR.x, bR.y);
-  ctx.lineTo(fR.x, fR.y);
-  ctx.lineTo(fL.x, fL.y);
-  ctx.closePath();
-  ctx.fill();
+  drawDistantCity();
+  drawRoadSurface(isTrumpUlt);
 
   const drawLaneHighlight = (laneIdx, color) => {
     const lx = (laneIdx - 1) * LANE_WIDTH;
@@ -275,32 +468,36 @@ function drawSkyAndRoad() {
       });
     }
 
-    // 3. Draw Blue (Ship) and Red (Helicopter) pinpoint hit markers & incoming rockets
+    // 3. Draw Blue (Ship) and Red (Helicopter) pinpoint hit markers & incoming missiles
     ultShipMarkers.forEach((m) => {
       const pRatio = Math.min(1, m.timer / m.dur);
       const targetPt = project3D((m.lane - 1) * LANE_WIDTH, 2, m.z);
-      const rOuter = (36 - pRatio * 10) * Math.max(0.65, targetPt.scale);
+      const rOuter = (34 + Math.sin(runTime * 20) * 3 - pRatio * 8) * Math.max(0.65, targetPt.scale);
       const rInner = Math.max(4, pRatio * rOuter);
+      const isShip = m.kind === "ship";
+      const glowColor = isShip ? "rgba(56, 189, 248, 0.42)" : "rgba(239, 68, 68, 0.42)";
 
       // Pinpoint target ring (NOT the whole lane)
       ctx.save();
       ctx.translate(targetPt.x, targetPt.y);
-      ctx.fillStyle = m.kind === "ship" ? `rgba(56, 189, 248, ${0.22 + pRatio * 0.3})` : `rgba(239, 68, 68, ${0.22 + pRatio * 0.3})`;
+      ctx.fillStyle = glowColor;
       ctx.strokeStyle = m.color;
       ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
       ctx.beginPath();
       ctx.ellipse(0, 0, rOuter, rOuter * 0.42, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
+      ctx.setLineDash([]);
       ctx.beginPath();
       ctx.ellipse(0, 0, rInner, rInner * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Incoming rocket projectile
+      // Trace the missile's path so the marked lane and incoming attack stay readable.
       let startX, startY;
-      if (m.kind === "ship") {
+      if (isShip) {
         const sPt = project3D((m.fromLane - 1) * LANE_WIDTH, 60, m.fromZ);
         startX = sPt.x;
         startY = sPt.y;
@@ -309,50 +506,83 @@ function drawSkyAndRoad() {
         startY = height * 0.32;
       }
       const curX = startX + (targetPt.x - startX) * pRatio;
-      const curY = startY + (targetPt.y - startY) * pRatio - Math.sin(pRatio * Math.PI) * (m.kind === "ship" ? 90 : 30);
+      const curY = startY + (targetPt.y - startY) * pRatio - Math.sin(pRatio * Math.PI) * (isShip ? 54 : 24);
+      const angle = Math.atan2(targetPt.y - curY, targetPt.x - curX);
 
-      ctx.fillStyle = m.color;
+      ctx.save();
+      ctx.globalAlpha = 0.2 + pRatio * 0.65;
+      ctx.strokeStyle = isShip ? "rgba(56, 189, 248, 0.62)" : "rgba(248, 113, 113, 0.62)";
+      ctx.lineWidth = isShip ? 9 : 6;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(curX, curY, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 2;
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(curX, curY);
       ctx.stroke();
+      ctx.strokeStyle = isShip ? "rgba(224, 242, 254, 0.9)" : "rgba(254, 226, 226, 0.9)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(curX, curY);
+      ctx.stroke();
+
+      if (isShip) {
+        for (let i = 1; i <= 4; i++) {
+          const wakeRatio = pRatio - i * 0.055;
+          if (wakeRatio <= 0) continue;
+          const wakeX = startX + (targetPt.x - startX) * wakeRatio;
+          const wakeY = startY + (targetPt.y - startY) * wakeRatio - Math.sin(wakeRatio * Math.PI) * 54;
+          ctx.globalAlpha = 0.48 - i * 0.08;
+          ctx.fillStyle = "#bae6fd";
+          ctx.beginPath();
+          ctx.arc(wakeX, wakeY, 2.5 + (4 - i) * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const missileScale = Math.max(0.72, Math.min(1.2, targetPt.scale));
+      ctx.globalAlpha = 1;
+      ctx.translate(curX, curY);
+      ctx.rotate(angle);
+      ctx.scale(missileScale, missileScale);
+      ctx.shadowColor = m.color;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = isShip ? "#0e7490" : "#b91c1c";
+      ctx.beginPath();
+      ctx.moveTo(-15, -4);
+      ctx.lineTo(5, -4);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(5, 4);
+      ctx.lineTo(-15, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = isShip ? "#e0f2fe" : "#fee2e2";
+      ctx.beginPath();
+      ctx.moveTo(4, -4);
+      ctx.lineTo(13, 0);
+      ctx.lineTo(4, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = isShip ? "#38bdf8" : "#f97316";
+      ctx.beginPath();
+      ctx.moveTo(-9, -4);
+      ctx.lineTo(-15, -8);
+      ctx.lineTo(-12, -2);
+      ctx.closePath();
+      ctx.moveTo(-9, 4);
+      ctx.lineTo(-15, 8);
+      ctx.lineTo(-12, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.ellipse(-17, 0, 5 + Math.sin(runTime * 36) * 1.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
   }
   if (execOrderTimer > 0 && execOrderType === "taxed_lane" && execOrderLane >= 0) {
     drawLaneHighlight(execOrderLane, `rgba(239, 68, 68, ${0.24 + Math.abs(Math.sin(runTime * 12)) * 0.16})`);
   }
-
-  [-ROAD_HALF_WIDTH, ROAD_HALF_WIDTH].forEach((cx) => {
-    const sign = cx < 0 ? -1 : 1;
-    const o1 = project3D(cx + sign * 24, 0, -100);
-    const o2 = project3D(cx + sign * 24, 0, MAX_VIEW_Z);
-    const i1 = project3D(cx, 0, -100);
-    const i2 = project3D(cx, 0, MAX_VIEW_Z);
-    ctx.fillStyle = "#cbd5e1";
-    ctx.beginPath();
-    ctx.moveTo(i2.x, i2.y); ctx.lineTo(o2.x, o2.y); ctx.lineTo(o1.x, o1.y); ctx.lineTo(i1.x, i1.y);
-    ctx.closePath();
-    ctx.fill();
-  });
-
-  const dashSpacing = 140;
-  const dashLen = 68;
-  const offset = roadScroll % dashSpacing;
-  [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5].forEach((lineX) => {
-    for (let z = MAX_VIEW_Z - offset; z > -80; z -= dashSpacing) {
-      const p1 = project3D(lineX - 4, 0, z);
-      const p2 = project3D(lineX + 4, 0, z);
-      const p3 = project3D(lineX + 4, 0, z + dashLen);
-      const p4 = project3D(lineX - 4, 0, z + dashLen);
-      ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
-      ctx.closePath();
-      ctx.fill();
-    }
-  });
 
   if (!ultActive && (turboState === "charging" || turboState === "firing")) {
     const isFiring = turboState === "firing";

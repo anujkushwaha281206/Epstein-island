@@ -72,25 +72,12 @@ window.OFFICERS = window.OFFICERS || [];
     hCtx.roundRect(-30, -28, 60, 20, 6);
     hCtx.fill();
 
-    // Seat & Trump avatar + red tie
+    // Seat
     hCtx.fillStyle = "#1e3a8a";
     hCtx.beginPath();
     hCtx.roundRect(-14, -52, 28, 26, 6);
     hCtx.fill();
-    // Red tie
-    hCtx.fillStyle = "#ef4444";
-    hCtx.beginPath();
-    hCtx.moveTo(-3, -46);
-    hCtx.lineTo(3, -46);
-    hCtx.lineTo(5, -30);
-    hCtx.lineTo(0, -25);
-    hCtx.lineTo(-5, -30);
-    hCtx.closePath();
-    hCtx.fill();
-
-    if (typeof drawChaserAvatar === "function") {
-      drawChaserAvatar(hCtx, 0, -60, 28, entry, 0);
-    }
+    drawTrumpCutsceneFigure(hCtx, 0, -22, 0.5, entry, drawChaserAvatar, t || 0);
 
     // Golden support poles
     hCtx.strokeStyle = "#fde047";
@@ -109,6 +96,77 @@ window.OFFICERS = window.OFFICERS || [];
     hCtx.fill();
     hCtx.stroke();
 
+    hCtx.restore();
+  }
+
+  function drawTrumpCutsceneFigure(hCtx, x, feetY, scale, entry, drawChaserAvatar, runPhase, gesture) {
+    const stride = Math.sin((runPhase || 0) * 8) * 3;
+    hCtx.save();
+    hCtx.translate(x, feetY);
+    hCtx.scale(scale, scale);
+
+    hCtx.fillStyle = "rgba(2, 6, 23, 0.35)";
+    hCtx.beginPath();
+    hCtx.ellipse(0, 1, 13, 3.5, 0, 0, Math.PI * 2);
+    hCtx.fill();
+
+    hCtx.strokeStyle = "#0f172a";
+    hCtx.lineWidth = 5;
+    hCtx.lineCap = "round";
+    hCtx.beginPath();
+    hCtx.moveTo(-4, -20);
+    hCtx.lineTo(-5 + stride, -4);
+    hCtx.moveTo(4, -20);
+    hCtx.lineTo(5 - stride, -4);
+    hCtx.stroke();
+    hCtx.fillStyle = "#020617";
+    hCtx.fillRect(-10 + stride, -5, 8, 4);
+    hCtx.fillRect(3 - stride, -5, 8, 4);
+
+    hCtx.fillStyle = "#1e3a8a";
+    hCtx.beginPath();
+    hCtx.roundRect(-11, -51, 22, 33, 6);
+    hCtx.fill();
+    hCtx.fillStyle = "#f8fafc";
+    hCtx.beginPath();
+    hCtx.moveTo(-5, -50);
+    hCtx.lineTo(5, -50);
+    hCtx.lineTo(0, -41);
+    hCtx.closePath();
+    hCtx.fill();
+    hCtx.fillStyle = "#ef4444";
+    hCtx.beginPath();
+    hCtx.moveTo(-2, -49);
+    hCtx.lineTo(2, -49);
+    hCtx.lineTo(4, -25);
+    hCtx.lineTo(0, -21);
+    hCtx.lineTo(-4, -25);
+    hCtx.closePath();
+    hCtx.fill();
+
+    hCtx.strokeStyle = "#1e3a8a";
+    hCtx.lineWidth = 5;
+    hCtx.beginPath();
+    hCtx.moveTo(-8, -45);
+    hCtx.lineTo(-17, -31 + stride * 0.35);
+    if (gesture === "point") {
+      hCtx.moveTo(8, -45);
+      hCtx.lineTo(17, -53);
+      hCtx.lineTo(26, -53);
+    } else {
+      hCtx.moveTo(8, -45);
+      hCtx.lineTo(17, -31 - stride * 0.35);
+    }
+    hCtx.stroke();
+
+    if (typeof drawChaserAvatar === "function") {
+      drawChaserAvatar(hCtx, 0, -59, 34, entry, runPhase || 0);
+    } else {
+      hCtx.fillStyle = "#f6c69d";
+      hCtx.beginPath();
+      hCtx.arc(0, -59, 10, 0, Math.PI * 2);
+      hCtx.fill();
+    }
     hCtx.restore();
   }
 
@@ -280,31 +338,90 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.fillStyle = sky;
         hCtx.fillRect(0, 0, W, H);
 
-        // Golden Oil Tanker bobbing on waves
-        const tx = 40 + p * 60;
-        const ty = H - 52 + Math.sin(t * 6) * 3.5;
+        // Golden Oil Tanker crossing a moving, foaming sea
+        const tx = 18 + p * 108;
+        const ty = H - 50 + Math.sin(t * 6) * 3.5;
+        hCtx.fillStyle = "#075985";
+        hCtx.fillRect(0, H - 27, W, 27);
+        for (let row = 0; row < 3; row++) {
+          hCtx.strokeStyle = row === 0 ? "rgba(186, 230, 253, 0.85)" : "rgba(56, 189, 248, 0.7)";
+          hCtx.lineWidth = row === 0 ? 2 : 1.4;
+          hCtx.beginPath();
+          for (let x = 0; x <= W; x += 8) {
+            const y = H - 23 + row * 8 + Math.sin((x + t * 76) * 0.055 + row) * 2;
+            if (x === 0) hCtx.moveTo(x, y);
+            else hCtx.lineTo(x, y);
+          }
+          hCtx.stroke();
+        }
+
+        hCtx.fillStyle = "rgba(224, 242, 254, 0.8)";
+        hCtx.beginPath();
+        hCtx.ellipse(tx + 151, ty + 25, 20 + Math.sin(t * 12) * 4, 4, 0, 0, Math.PI * 2);
+        hCtx.fill();
+
         hCtx.fillStyle = "#78350f";
         hCtx.beginPath();
-        hCtx.roundRect(tx, ty, 150, 34, 8);
+        hCtx.moveTo(tx, ty);
+        hCtx.lineTo(tx + 150, ty);
+        hCtx.lineTo(tx + 132, ty + 32);
+        hCtx.lineTo(tx + 18, ty + 32);
+        hCtx.closePath();
         hCtx.fill();
+        hCtx.strokeStyle = "#451a03";
+        hCtx.lineWidth = 2;
+        hCtx.stroke();
         hCtx.fillStyle = "#facc15";
-        hCtx.fillRect(tx + 8, ty - 4, 134, 8);
+        hCtx.fillRect(tx + 8, ty - 5, 132, 7);
+        for (let port = 0; port < 6; port++) {
+          hCtx.fillStyle = port % 2 === 0 ? "#fbbf24" : "#fde68a";
+          hCtx.beginPath();
+          hCtx.arc(tx + 26 + port * 19, ty + 17, 3, 0, Math.PI * 2);
+          hCtx.fill();
+        }
         hCtx.fillStyle = "#f8fafc";
-        hCtx.fillRect(tx + 20, ty - 24, 42, 22);
+        hCtx.fillRect(tx + 20, ty - 25, 44, 23);
+        hCtx.fillStyle = "#38bdf8";
+        hCtx.fillRect(tx + 25, ty - 21, 12, 8);
+        hCtx.fillRect(tx + 43, ty - 21, 15, 8);
         hCtx.fillStyle = "#dc2626";
-        hCtx.fillRect(tx + 28, ty - 34, 14, 12);
+        hCtx.fillRect(tx + 30, ty - 39, 14, 14);
+        hCtx.fillStyle = "#facc15";
+        hCtx.fillRect(tx + 28, ty - 27, 18, 3);
         // Wrapped runner on deck
         hCtx.fillStyle = "#dc2626";
         hCtx.strokeStyle = "#fde047";
         hCtx.lineWidth = 1.5;
         hCtx.beginPath();
-        hCtx.roundRect(tx + 82, ty - 14, 44, 12, 5);
+        hCtx.roundRect(tx + 80, ty - 17, 46, 14, 5);
         hCtx.fill();
         hCtx.stroke();
-
-        // Waves
-        hCtx.fillStyle = "#0369a1";
-        hCtx.fillRect(0, H - 26, W, 26);
+        for (let rope = 0; rope < 3; rope++) {
+          const ropeX = tx + 89 + rope * 14;
+          hCtx.strokeStyle = "#fde047";
+          hCtx.lineWidth = 2;
+          hCtx.beginPath();
+          hCtx.moveTo(ropeX, ty - 16);
+          hCtx.lineTo(ropeX, ty - 4);
+          hCtx.stroke();
+        }
+        hCtx.fillStyle = "#f6c69d";
+        hCtx.beginPath();
+        hCtx.arc(tx + 119, ty - 18 + Math.sin(t * 15) * 2, 5, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.fillStyle = "#facc15";
+        hCtx.beginPath();
+        hCtx.arc(tx + 119, ty - 20 + Math.sin(t * 15) * 2, 5, Math.PI, 0);
+        hCtx.fill();
+        drawTrumpCutsceneFigure(hCtx, tx + 55, ty - 3, 0.55, entry, drawChaserAvatar, t * 8);
+        for (let puff = 0; puff < 3; puff++) {
+          const puffY = ty - 43 - ((t * 26 + puff * 12) % 28);
+          const puffX = tx + 37 + Math.sin(t * 5 + puff) * 3;
+          hCtx.fillStyle = `rgba(248, 250, 252, ${0.32 + (puffY % 28) / 90})`;
+          hCtx.beginPath();
+          hCtx.arc(puffX, puffY, 3 + puff * 1.3, 0, Math.PI * 2);
+          hCtx.fill();
+        }
 
         hCtx.fillStyle = "rgba(15,23,42,0.82)";
         hCtx.fillRect(8, 8, 210, 22);
@@ -313,7 +430,7 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.textAlign = "left";
         hCtx.fillText("2. Loading onto Golden Tanker...", 14, 23);
       } else {
-        const p = (t - 4.2) / 1.8;
+        const p = Math.min(1, (t - 4.2) / 1.8);
         const sunset = hCtx.createLinearGradient(0, 0, 0, H);
         sunset.addColorStop(0, "#4c1d95");
         sunset.addColorStop(0.55, "#ea580c");
@@ -326,20 +443,65 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.arc(W * 0.5, H * 0.62, 34, 0, Math.PI * 2);
         hCtx.fill();
 
-        const sc = Math.max(0.25, 0.85 - p * 0.55);
+        const seaY = H * 0.72;
+        hCtx.fillStyle = "#1e3a8a";
+        hCtx.fillRect(0, seaY, W, H - seaY);
+        for (let row = 0; row < 4; row++) {
+          hCtx.strokeStyle = row === 0 ? "rgba(224, 242, 254, 0.9)" : "rgba(56, 189, 248, 0.72)";
+          hCtx.lineWidth = row === 0 ? 2 : 1.3;
+          hCtx.beginPath();
+          for (let x = 0; x <= W; x += 8) {
+            const waveY = seaY + 5 + row * 7 + Math.sin((x + t * 70) * 0.045 + row * 0.8) * 2;
+            if (x === 0) hCtx.moveTo(x, waveY);
+            else hCtx.lineTo(x, waveY);
+          }
+          hCtx.stroke();
+        }
+        hCtx.fillStyle = "rgba(254, 240, 138, 0.4)";
+        hCtx.fillRect(W * 0.47, seaY + 4, 18, H - seaY - 4);
+
+        const sc = Math.max(0.48, 0.92 - p * 0.42);
+        const shipY = seaY + 3 + Math.sin(t * 6) * 3;
         hCtx.save();
-        hCtx.translate(W * 0.5 + p * 55, H * 0.72);
+        hCtx.translate(W * 0.5 + p * 48, shipY);
         hCtx.scale(sc, sc);
         hCtx.fillStyle = "#78350f";
-        hCtx.fillRect(-60, -20, 120, 26);
+        hCtx.beginPath();
+        hCtx.moveTo(-62, -22);
+        hCtx.lineTo(62, -22);
+        hCtx.lineTo(48, 8);
+        hCtx.lineTo(-48, 8);
+        hCtx.closePath();
+        hCtx.fill();
+        hCtx.strokeStyle = "#451a03";
+        hCtx.lineWidth = 2;
+        hCtx.stroke();
         hCtx.fillStyle = "#facc15";
-        hCtx.fillRect(-52, -24, 104, 6);
+        hCtx.fillRect(-54, -27, 108, 6);
+        for (let port = 0; port < 5; port++) {
+          hCtx.fillStyle = "#fbbf24";
+          hCtx.beginPath();
+          hCtx.arc(-34 + port * 17, -8, 3, 0, Math.PI * 2);
+          hCtx.fill();
+        }
         hCtx.fillStyle = "#f8fafc";
-        hCtx.fillRect(-40, -40, 32, 18);
+        hCtx.fillRect(-42, -47, 40, 20);
+        hCtx.fillStyle = "#38bdf8";
+        hCtx.fillRect(-37, -42, 13, 8);
+        hCtx.fillRect(-19, -42, 12, 8);
+        hCtx.fillStyle = "#dc2626";
+        hCtx.fillRect(-28, -62, 13, 17);
+        hCtx.fillStyle = "#facc15";
+        hCtx.fillRect(-31, -48, 18, 3);
+        hCtx.fillStyle = "#dc2626";
+        hCtx.strokeStyle = "#fde047";
+        hCtx.lineWidth = 1.4;
+        hCtx.beginPath();
+        hCtx.roundRect(14, -38, 37, 12, 5);
+        hCtx.fill();
+        hCtx.stroke();
+        drawTrumpCutsceneFigure(hCtx, 34, -27, 0.55, entry, drawChaserAvatar, t * 8);
         hCtx.restore();
-
-        hCtx.fillStyle = "#1e3a8a";
-        hCtx.fillRect(0, H * 0.74, W, H * 0.26);
 
         hCtx.fillStyle = "rgba(15,23,42,0.82)";
         hCtx.fillRect(8, 8, 224, 22);
@@ -390,6 +552,8 @@ window.OFFICERS = window.OFFICERS || [];
           hCtx.fillRect(cx, cy, 4, 4);
         }
 
+        drawTrumpCutsceneFigure(hCtx, W * 0.5, H - 40, 1.05, entry, drawChaserAvatar, t * 3, "point");
+
         // Mahogany desk with gold trim
         hCtx.fillStyle = "#451a03";
         hCtx.fillRect(40, H - 50, W - 80, 50);
@@ -409,10 +573,6 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.arc(W * 0.5 + 45 + Math.sin(t * 16) * 5, H - 52, 4.5, 0, Math.PI * 2);
         hCtx.fill();
 
-        if (typeof drawChaserAvatar === "function") {
-          drawChaserAvatar(hCtx, W * 0.5, H - 78, 52, entry, 0);
-        }
-
         hCtx.fillStyle = "rgba(15,23,42,0.82)";
         hCtx.fillRect(8, 8, 200, 22);
         hCtx.fillStyle = "#f87171";
@@ -420,12 +580,26 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.textAlign = "left";
         hCtx.fillText("2. Dramatic Boardroom Point...", 14, 23);
       } else {
-        const p = Math.min(1, (t - 4.2) / 0.35);
-        const shake = p < 1 ? (Math.random() - 0.5) * 8 : 0;
+        const p = Math.min(1, (t - 4.2) / 1.8);
+        const impact = Math.max(0, 1 - p / 0.18);
+        const shake = Math.sin(t * 58) * impact * 5;
         hCtx.save();
-        hCtx.translate(shake, shake);
+        hCtx.translate(shake, -impact * 3);
         hCtx.fillStyle = "#0f172a";
         hCtx.fillRect(0, 0, W, H);
+
+        for (let i = 0; i < 12; i++) {
+          const cx = (i * 43 + t * 42) % W;
+          const cy = (i * 29 + t * 24) % H;
+          hCtx.globalAlpha = 0.45 + Math.abs(Math.sin(t * 8 + i)) * 0.45;
+          hCtx.fillStyle = i % 2 === 0 ? "#fde047" : "#f87171";
+          hCtx.save();
+          hCtx.translate(cx, cy);
+          hCtx.rotate(t * 3 + i);
+          hCtx.fillRect(-2, -2, 4, 4);
+          hCtx.restore();
+        }
+        hCtx.globalAlpha = 1;
 
         hCtx.fillStyle = "rgba(15,23,42,0.85)";
         hCtx.fillRect(8, 8, 160, 22);
@@ -439,8 +613,8 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.lineWidth = 4;
         hCtx.save();
         hCtx.translate(W * 0.5, H * 0.55);
-        hCtx.rotate(-0.12);
-        const sc = 2.1 - p * 1.1;
+        hCtx.rotate(-0.12 + Math.sin(t * 6) * 0.045);
+        const sc = p < 0.3 ? 2.1 - (p / 0.3) * 1.05 : 1.05 + Math.sin(t * 8) * 0.085;
         hCtx.scale(sc, sc);
         hCtx.beginPath();
         hCtx.roundRect(-96, -28, 192, 56, 10);
@@ -452,6 +626,7 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.textBaseline = "middle";
         hCtx.fillText("YOU'RE FIRED!", 0, 2);
         hCtx.restore();
+        drawTrumpCutsceneFigure(hCtx, W - 28, H - 4, 0.48, entry, drawChaserAvatar, t * 10);
         hCtx.restore();
       }
     } else {
@@ -472,9 +647,7 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.textAlign = "center";
         hCtx.fillText(`${pct}% TAX`, W * 0.5, 57);
 
-        if (typeof drawChaserAvatar === "function") {
-          drawChaserAvatar(hCtx, 48, 86, 36, entry, 0);
-        }
+        drawTrumpCutsceneFigure(hCtx, 42, H - 3, 0.65, entry, drawChaserAvatar, t * 4);
 
         hCtx.fillStyle = "rgba(15,23,42,0.85)";
         hCtx.fillRect(8, 8, 198, 22);
@@ -519,19 +692,64 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.textAlign = "left";
         hCtx.fillText("2. Dropping the 1000% Bill...", 14, 23);
       } else {
-        hCtx.fillStyle = "#020617";
+        const p = Math.min(1, (t - 4.2) / 1.8);
+        const impact = Math.max(0, 1 - p / 0.2);
+        const bg = hCtx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, "#020617");
+        bg.addColorStop(0.55, "#1e1b4b");
+        bg.addColorStop(1, "#713f12");
+        hCtx.fillStyle = bg;
         hCtx.fillRect(0, 0, W, H);
-
-        hCtx.fillStyle = "#facc15";
+        hCtx.fillStyle = `rgba(250, 204, 21, ${0.12 + Math.abs(Math.sin(t * 5)) * 0.1})`;
         hCtx.beginPath();
-        hCtx.moveTo(20, H);
-        hCtx.quadraticCurveTo(W * 0.5, 42, W - 20, H);
-        hCtx.closePath();
+        hCtx.arc(W * 0.5, 76, 62, 0, Math.PI * 2);
         hCtx.fill();
 
-        if (typeof drawChaserAvatar === "function") {
-          drawChaserAvatar(hCtx, W * 0.5, 72, 46, entry, 0);
+        hCtx.fillStyle = "#fef9c3";
+        hCtx.strokeStyle = "#b45309";
+        hCtx.lineWidth = 3;
+        hCtx.fillRect(87, 34, 142, 84);
+        hCtx.strokeRect(87, 34, 142, 84);
+        hCtx.fillStyle = "#0f172a";
+        hCtx.fillRect(99, 47, 118, 8);
+        hCtx.fillRect(99, 99, 84, 5);
+        hCtx.fillStyle = "#dc2626";
+        hCtx.font = "900 18px system-ui, sans-serif";
+        hCtx.textAlign = "center";
+        hCtx.fillText("1000% DUE", 158, 78);
+        hCtx.fillStyle = "#78350f";
+        hCtx.font = "bold 10px monospace";
+        hCtx.fillText("BALANCE: 0 COINS", 158, 93);
+
+        drawTrumpCutsceneFigure(hCtx, 42, H - 3, 0.65, entry, drawChaserAvatar, t * 4);
+
+        for (let i = 0; i < 7; i++) {
+          const coinX = (i * 47 + t * 92) % (W + 18) - 9;
+          const coinY = H - 12 - Math.abs(Math.sin(t * 7 + i)) * 27;
+          hCtx.fillStyle = "#facc15";
+          hCtx.strokeStyle = "#fef08a";
+          hCtx.lineWidth = 1.5;
+          hCtx.beginPath();
+          hCtx.ellipse(coinX, coinY, 5 + Math.abs(Math.sin(t * 9 + i)) * 2, 6, 0, 0, Math.PI * 2);
+          hCtx.fill();
+          hCtx.stroke();
         }
+
+        hCtx.save();
+        hCtx.translate(158, 87);
+        hCtx.rotate(-0.16 + Math.sin(t * 4) * 0.025);
+        hCtx.scale(1.5 - impact * 0.5, 1.5 - impact * 0.5);
+        hCtx.strokeStyle = "#991b1b";
+        hCtx.lineWidth = 3;
+        hCtx.strokeRect(-31, -13, 62, 26);
+        hCtx.fillStyle = "rgba(220, 38, 38, 0.82)";
+        hCtx.fillRect(-31, -13, 62, 26);
+        hCtx.fillStyle = "#fef08a";
+        hCtx.font = "900 14px system-ui, sans-serif";
+        hCtx.textAlign = "center";
+        hCtx.textBaseline = "middle";
+        hCtx.fillText("TAXED", 0, 1);
+        hCtx.restore();
 
         hCtx.fillStyle = "rgba(15,23,42,0.85)";
         hCtx.fillRect(8, 8, 200, 22);
@@ -545,9 +763,19 @@ window.OFFICERS = window.OFFICERS || [];
         hCtx.lineWidth = 3.5;
         hCtx.font = "900 19px system-ui, sans-serif";
         hCtx.textAlign = "center";
-        hCtx.strokeText("TAXED TO ZERO!", W * 0.5, H - 18);
-        hCtx.fillText("TAXED TO ZERO!", W * 0.5, H - 18);
+        hCtx.strokeText("TAXED TO ZERO!", W * 0.5, H - 17);
+        hCtx.fillText("TAXED TO ZERO!", W * 0.5, H - 17);
       }
+    }
+
+    const transitionFade = Math.max(
+      0,
+      1 - Math.abs(t - 2.2) / 0.18,
+      1 - Math.abs(t - 4.2) / 0.18
+    );
+    if (transitionFade > 0) {
+      hCtx.fillStyle = `rgba(2, 6, 23, ${transitionFade * 0.68})`;
+      hCtx.fillRect(0, 0, W, H);
     }
 
     hCtx.restore();
@@ -567,17 +795,14 @@ window.OFFICERS = window.OFFICERS || [];
 
     miniWrap.classList.remove("hidden");
     const mCtx = miniCanvas.getContext("2d");
-    let miniTimer = 0;
-    let prev = performance.now();
+    const startedAt = performance.now();
 
     function stepMini(now) {
       if (!isGameOverFn()) {
         trumpMiniCutsceneRaf = null;
         return;
       }
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      miniTimer = (miniTimer + dt) % 6.0;
+      const miniTimer = ((now - startedAt) / 1000) % 6.0;
       renderTrumpCutsceneFrame(mCtx, miniCanvas.width, miniCanvas.height, miniTimer, activeCutsceneOption, entry, drawChaserAvatar);
       trumpMiniCutsceneRaf = requestAnimationFrame(stepMini);
     }
@@ -641,8 +866,7 @@ window.OFFICERS = window.OFFICERS || [];
     if (gameOverScreen) gameOverScreen.classList.add("hidden");
 
     const hCtx = cEl.getContext("2d");
-    let cutsceneTimer = 0;
-    let prev = performance.now();
+    const startedAt = performance.now();
 
     function finishBigCutscene() {
       if (trumpCutsceneRaf) {
@@ -664,9 +888,7 @@ window.OFFICERS = window.OFFICERS || [];
         trumpCutsceneRaf = null;
         return;
       }
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      cutsceneTimer += dt;
+      const cutsceneTimer = (now - startedAt) / 1000;
 
       if (cutsceneTimer >= 6.0) {
         finishBigCutscene();

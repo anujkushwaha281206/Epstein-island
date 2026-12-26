@@ -76,6 +76,16 @@ const SoundFX = (() => {
 const VoiceFX = (() => {
   const cache = {};
   let loadedCount = 0;
+  let lastStatus = { key: "", status: "No voice tested yet", source: "" };
+
+  function setLastStatus(key, status, source) {
+    lastStatus = { key: key || "", status, source: source || "" };
+    const output = document.getElementById("debugVoiceStatus");
+    if (output) {
+      const label = lastStatus.key ? `${lastStatus.key}: ` : "";
+      output.textContent = `${label}${status}${lastStatus.source ? ` (${lastStatus.source})` : ""}`;
+    }
+  }
 
   function updateBadge() {
     const badge = document.getElementById("voicePackBadge");
@@ -112,31 +122,49 @@ const VoiceFX = (() => {
     }
   });
 
-  function speakFallback(text, pitch = 1.0, rate = 1.1, onDone = null, maxMs = 12000) {
+  function speakFallback(text, pitch = 1.0, rate = 1.1, onDone = null, maxMs = 12000, key = "") {
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
       if (typeof onDone === "function") onDone();
     };
-    if (SoundFX.isMuted()) { finish(); return; }
-    const timer = setTimeout(finish, maxMs);
+    if (SoundFX.isMuted()) {
+      setLastStatus(key, "Muted; voice skipped", "sound is off");
+      finish();
+      return;
+    }
+    const timer = setTimeout(() => {
+      setLastStatus(key, "Speech timed out", "speech synthesis");
+      finish();
+    }, maxMs);
     try {
       if ("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function") {
+        setLastStatus(key, "Speaking fallback", "browser speech synthesis");
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.rate = rate;
         utter.pitch = pitch;
         utter.volume = 0.85;
-        utter.onend = () => { clearTimeout(timer); finish(); };
-        utter.onerror = () => { clearTimeout(timer); finish(); };
+        utter.onend = () => {
+          clearTimeout(timer);
+          setLastStatus(key, "Fallback finished", "browser speech synthesis");
+          finish();
+        };
+        utter.onerror = () => {
+          clearTimeout(timer);
+          setLastStatus(key, "Speech synthesis failed", "browser speech synthesis");
+          finish();
+        };
         window.speechSynthesis.speak(utter);
       } else {
         clearTimeout(timer);
+        setLastStatus(key, "No voice available", "no audio file or speech synthesis");
         finish();
       }
     } catch (e) {
       clearTimeout(timer);
+      setLastStatus(key, "Speech synthesis failed", "browser speech synthesis");
       finish();
     }
   }
@@ -148,7 +176,11 @@ const VoiceFX = (() => {
       finished = true;
       if (typeof onDone === "function") onDone();
     };
-    if (SoundFX.isMuted()) { finish(); return; }
+    if (SoundFX.isMuted()) {
+      setLastStatus(key, "Muted; voice skipped", "sound is off");
+      finish();
+      return;
+    }
 
     const active = getActiveChaser();
     const voiceProfile = active && active.voice ? active.voice : null;
@@ -159,46 +191,84 @@ const VoiceFX = (() => {
 
     const perOfficerSrc = voiceProfile && voiceProfile.audio && voiceProfile.audio[key];
     if (perOfficerSrc) {
-      const timer = setTimeout(finish, maxMs);
+      const timer = setTimeout(() => {
+        setLastStatus(key, "Audio timed out", perOfficerSrc);
+        finish();
+      }, maxMs);
+      let fallbackStarted = false;
+      const useFallback = (status) => {
+        if (fallbackStarted) return;
+        fallbackStarted = true;
+        clearTimeout(timer);
+        setLastStatus(key, status, perOfficerSrc);
+        speakFallback(customText, customPitch, customRate, finish, maxMs, key);
+      };
       try {
         const officerAudio = new Audio(perOfficerSrc);
-        officerAudio.addEventListener("ended", () => { clearTimeout(timer); finish(); }, { once: true });
-        officerAudio.addEventListener("error", () => {
+        officerAudio.addEventListener("ended", () => {
           clearTimeout(timer);
-          speakFallback(customText, customPitch, customRate, finish, maxMs);
+          setLastStatus(key, "Audio finished", perOfficerSrc);
+          finish();
         }, { once: true });
-        officerAudio.play().catch(() => {
-          clearTimeout(timer);
-          speakFallback(customText, customPitch, customRate, finish, maxMs);
+        officerAudio.addEventListener("error", () => {
+          useFallback("Audio failed; using fallback");
+        }, { once: true });
+        officerAudio.play().then(() => {
+          setLastStatus(key, "Playing character audio", perOfficerSrc);
+        }).catch(() => {
+          useFallback("Audio blocked; using fallback");
         });
         return;
       } catch (e) {
         clearTimeout(timer);
+        setLastStatus(key, "Audio failed; using fallback", perOfficerSrc);
       }
     }
 
     const entry = cache[key];
     if (entry && entry.available && entry.audio) {
-      const timer = setTimeout(finish, maxMs);
+      const timer = setTimeout(() => {
+        setLastStatus(key, "Audio timed out", AUDIO_CONFIG[key].src);
+        finish();
+      }, maxMs);
+      let fallbackStarted = false;
+      const useFallback = (status) => {
+        if (fallbackStarted) return;
+        fallbackStarted = true;
+        clearTimeout(timer);
+        entry.available = false;
+        setLastStatus(key, status, AUDIO_CONFIG[key].src);
+        speakFallback(customText, customPitch, customRate, finish, maxMs, key);
+      };
       try {
         entry.audio.currentTime = 0;
-        entry.audio.addEventListener("ended", () => { clearTimeout(timer); finish(); }, { once: true });
+        entry.audio.addEventListener("ended", () => {
+          clearTimeout(timer);
+          setLastStatus(key, "Audio finished", AUDIO_CONFIG[key].src);
+          finish();
+        }, { once: true });
+        entry.audio.addEventListener("error", () => {
+          useFallback("Audio failed; using fallback");
+        }, { once: true });
         const p = entry.audio.play();
         if (p && typeof p.catch === "function") {
-          p.catch(() => {
-            clearTimeout(timer);
-            entry.available = false;
-            speakFallback(customText, customPitch, customRate, finish, maxMs);
+          p.then(() => {
+            setLastStatus(key, "Playing shared audio", AUDIO_CONFIG[key].src);
+          }).catch(() => {
+            useFallback("Audio blocked; using fallback");
           });
+        } else {
+          setLastStatus(key, "Playing shared audio", AUDIO_CONFIG[key].src);
         }
         return;
       } catch (e) {
         clearTimeout(timer);
         entry.available = false;
+        setLastStatus(key, "Audio failed; using fallback", AUDIO_CONFIG[key].src);
       }
     }
-    speakFallback(customText, customPitch, customRate, finish, maxMs);
+    speakFallback(customText, customPitch, customRate, finish, maxMs, key);
   }
 
-  return { play, updateBadge };
+  return { play, updateBadge, getLastStatus: () => ({ ...lastStatus }) };
 })();

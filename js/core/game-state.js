@@ -15,6 +15,16 @@ let gameState = STATE.START;
 let width = window.innerWidth;
 let height = window.innerHeight;
 let dpr = Math.min(window.devicePixelRatio || 1, 2);
+const devHacks = {
+  godMode: false,
+  infiniteCoins: false,
+  timeScale: 1
+};
+let devCheatUsedThisRun = false;
+
+function markDevCheatUsed() {
+  devCheatUsedThisRun = true;
+}
 
 const FOV = 520;
 const LANE_WIDTH = 155;
@@ -116,8 +126,8 @@ let ultShipFireTimer = 0;
 let ultHeliFireTimer = 0;
 let ultShipTurn = 0;
 let ultHeliTurn = 0;
-let ultLastShipLane = -1;
-let ultLastHeliLane = -1;
+let ultTargetHistory = [];
+let ultLastTargetLane = -1;
 let ultDashTimer = 0;
 let ultDashLane = 1;
 
@@ -152,8 +162,8 @@ function startOfficerUltimateNow() {
   ultHeliFireTimer = 1.1;
   ultShipTurn = 0;
   ultHeliTurn = 0;
-  ultLastShipLane = -1;
-  ultLastHeliLane = -1;
+  ultTargetHistory = [];
+  ultLastTargetLane = -1;
   ultDashTimer = 0.55;
   ultDashLane = player.lane;
   obstacles = [];
@@ -213,11 +223,18 @@ function initScenery() {
     });
   }
   props = [];
-  const bColors = ["#334155", "#1e3a5f", "#0f766e", "#3730a3", "#475569", "#0369a1"];
-  for (let z = 100; z < MAX_VIEW_Z; z += 220) {
+  const buildingColors = ["#334155", "#1e3a5f", "#0f766e", "#3730a3", "#475569", "#0369a1"];
+  let buildingIndex = 0;
+  for (let z = 100, row = 0; z < MAX_VIEW_Z; z += 220, row++) {
     [-1, 1].forEach((side) => {
       props.push({ kind: "light", side, x: side * (ROAD_HALF_WIDTH + 48), z });
-      props.push({ kind: "tree", side, x: side * (ROAD_HALF_WIDTH + 135 + Math.random() * 40), z: z + 80 });
+      props.push({
+        kind: "tree",
+        side,
+        x: side * (ROAD_HALF_WIDTH + 125 + Math.random() * 55),
+        z: z + 80,
+        variant: row % 3
+      });
       props.push({
         kind: "building",
         side,
@@ -225,8 +242,18 @@ function initScenery() {
         z: z + 40,
         w: 150 + Math.random() * 80,
         h: 220 + Math.random() * 240,
-        color: bColors[Math.floor(Math.random() * bColors.length)]
+        color: buildingColors[Math.floor(Math.random() * buildingColors.length)],
+        seed: buildingIndex++
       });
+      if (row % 2 === 0) {
+        props.push({
+          kind: "billboard",
+          side,
+          x: side * (ROAD_HALF_WIDTH + 235 + Math.random() * 35),
+          z: z + 150,
+          variant: row % 4
+        });
+      }
     });
   }
 }

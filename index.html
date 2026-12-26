@@ -246,32 +246,65 @@
       </div>
 
       <div class="section-divider">
-        <div class="section-title">
-          <span style="color:#fcd34d;">Voice Notes (AUDIO/ folder)</span>
-          <span id="voicePackBadge" class="status-chip chip-fallback">Voice Pack: Empty (Using Default)</span>
+        <div class="section-title"><span style="color:#38bdf8;">Selected Character Lab</span></div>
+        <div id="debugSelectedCharacter" class="dev-character-name"></div>
+        <div id="debugCharacterSummary" class="dev-summary"></div>
+        <div class="dev-subtitle">Voice lines</div>
+        <div id="debugVoiceButtons" class="voice-grid"></div>
+        <div class="dev-subtitle">Abilities</div>
+        <div id="debugAbilityButtons" class="dev-button-list"></div>
+        <div id="debugUltimateDetails" class="dev-summary"></div>
+        <div class="dev-subtitle">Latest audio result</div>
+        <div id="debugVoiceStatus" class="dev-status">No voice tested yet.</div>
+        <span id="voicePackBadge" class="status-chip chip-fallback">Voice Pack: Empty (Using Default)</span>
+      </div>
+
+      <div class="section-divider">
+        <div class="section-title"><span style="color:#fbbf24;">Test Hacks</span></div>
+        <p class="dev-warning">Temporary testing only. Runs using cheats will not save score or coins.</p>
+        <label class="dev-toggle">
+          <input id="devGodMode" type="checkbox" />
+          <span>God mode <small>Ignore obstacle and ultimate hits</small></span>
+        </label>
+        <label class="dev-toggle">
+          <input id="devInfiniteCoins" type="checkbox" />
+          <span>Infinite run coins <small>Set coins to 9,999 while playing</small></span>
+        </label>
+        <label class="dev-range">
+          <span>Game speed <strong id="devSpeedValue">1.0x</strong></span>
+          <input id="devTimeScale" type="range" min="0.5" max="2" step="0.25" value="1" />
+        </label>
+        <div class="dev-control-row">
+          <button id="devAddCoinsBtn" class="btn btn-slate btn-sm" type="button">+100 run coins</button>
+          <button id="devTriggerUltBtn" class="btn btn-indigo btn-sm" type="button">Trigger Ultimate</button>
         </div>
-        <div class="voice-grid">
-          <button class="btn btn-slate btn-sm voice-test-btn" data-voice="slowdown">Slow Down</button>
-          <button class="btn btn-slate btn-sm voice-test-btn" data-voice="wallhit">Wall Hit</button>
-          <button class="btn btn-slate btn-sm voice-test-btn" style="color:#fda4af;" data-voice="caught">Caught</button>
-          <button class="btn btn-slate btn-sm voice-test-btn" style="color:#fcd34d;" data-voice="rescue">Rescue</button>
-          <button class="btn btn-slate btn-sm voice-test-btn voice-span2" style="color:#6ee7b7;" data-voice="escaped">Escaped!</button>
+        <div class="dev-control-row">
+          <select id="devObstacleType" class="dev-select" aria-label="Test obstacle">
+            <option value="bus">Bus</option>
+            <option value="car">Car</option>
+            <option value="barrier">Barrier</option>
+            <option value="gantry">Slide sign</option>
+          </select>
+          <select id="devObstacleLane" class="dev-select" aria-label="Test obstacle lane">
+            <option value="-1">Random lane</option>
+            <option value="0">Left lane</option>
+            <option value="1">Center lane</option>
+            <option value="2">Right lane</option>
+          </select>
+          <button id="devSpawnObstacleBtn" class="btn btn-slate btn-sm" type="button">Spawn</button>
         </div>
       </div>
 
       <div class="section-divider">
         <div class="section-title">
-          <span style="color:#38bdf8;">Dev Diagnostics</span>
+          <span style="color:#38bdf8;">Live Diagnostics</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button id="exportCoinsJsonBtn" class="btn btn-slate btn-sm" type="button" style="border-color:#facc15;color:#fef08a;">
               &#128190; Export Coins JSON
             </button>
-            <button id="debugTriggerUltBtn" class="btn btn-indigo btn-sm" type="button" style="background:linear-gradient(180deg,#a855f7,#6b21a8);border-color:#e9d5ff;">
-              &#9889; Trigger Final Phase (Ult)
-            </button>
           </div>
         </div>
-        <div id="debugAbilityButtons" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+        <div id="debugTelemetry" class="dev-status dev-telemetry"></div>
         <div id="debugDiagBox" style="font-family:monospace;font-size:10px;line-height:1.45;background:#020617;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:8px;max-height:120px;overflow-y:auto;color:#cbd5e1;white-space:pre-wrap;word-break:break-all;"></div>
       </div>
     </div>

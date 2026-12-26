@@ -19,6 +19,23 @@ function spawnParticles(x, y, color, count) {
   }
 }
 
+function spawnDebrisBurst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 280,
+      vy: (Math.random() - 0.75) * 260,
+      life: 0.45 + Math.random() * 0.3,
+      maxLife: 0.75,
+      size: 6 + Math.random() * 6,
+      color,
+      shape: "shard",
+      rotation: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 12
+    });
+  }
+}
+
 function spawnFloatingText(x, y, text, color = "#f87171") {
   floatingTexts.push({
     x,
@@ -56,6 +73,27 @@ function spawnObstaclePattern() {
       powerups.push({ type: Math.random() < 0.5 ? "magnet" : "boost", lane: clearPwLanes[Math.floor(Math.random() * clearPwLanes.length)], z: pwZ });
     }
   }
+}
+
+function spawnDevObstacle(type, lane) {
+  const depths = { bus: 220, car: 135, barrier: 26, gantry: 24 };
+  if (!Object.prototype.hasOwnProperty.call(depths, type)) {
+    showToast("Unsupported test obstacle.");
+    return false;
+  }
+  const laneIndex = Number.isInteger(lane) && lane >= 0 && lane <= 2
+    ? lane
+    : Math.floor(Math.random() * 3);
+  markDevCheatUsed();
+  obstacles.push({
+    type,
+    lane: laneIndex,
+    z: MAX_VIEW_Z - 500,
+    depth: depths[type],
+    color: type === "bus" ? "#eab308" : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]
+  });
+  showToast(`Test ${type} spawned in lane ${laneIndex + 1}.`);
+  return true;
 }
 
 function spawnCoinLine() {
@@ -155,4 +193,5 @@ function updateHUD() {
     ultWrap.classList.add("hidden");
   }
   powerupBadges.innerHTML = html;
+  updateDebugTelemetry();
 }

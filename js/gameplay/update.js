@@ -8,6 +8,35 @@ function isLaneBlockedForGuard(laneIdx, zMin, zMax) {
   return false;
 }
 
+function chooseUltimateTargetLane() {
+  if (ultTargetHistory.length >= 3) {
+    ultTargetHistory = ultLastTargetLane >= 0 ? [ultLastTargetLane] : [];
+  }
+
+  const availableLanes = [0, 1, 2].filter((lane) => !ultTargetHistory.includes(lane));
+  const targetLane = availableLanes.includes(player.lane)
+    ? player.lane
+    : availableLanes[Math.floor(Math.random() * availableLanes.length)];
+  ultTargetHistory.push(targetLane);
+  ultLastTargetLane = targetLane;
+  return targetLane;
+}
+
+function shatterHawkingObstacle(obstacle) {
+  const point = project3D((obstacle.lane - 1) * LANE_WIDTH, 48, obstacle.z + obstacle.depth * 0.5);
+  const color = obstacle.type === "black_hole"
+    ? "#c084fc"
+    : obstacle.type === "barrier"
+      ? "#f97316"
+      : obstacle.type === "gantry"
+        ? "#22c55e"
+        : obstacle.color || "#facc15";
+  spawnParticles(point.x, point.y, color, 18);
+  spawnDebrisBurst(point.x, point.y, color, 20);
+  spawnFloatingText(point.x, point.y - 34, "SMASH!", "#fef08a");
+  screenShakeTimer = Math.max(screenShakeTimer, 0.16);
+}
+
 function updateGuardAI(dt) {
   const active = getActiveChaser();
   const hasAbilities = active && Array.isArray(active.abilities) && active.abilities.length > 0;
@@ -38,7 +67,7 @@ function updateGuardAI(dt) {
         obstacles.splice(i, 1);
       }
     }
-    if (Math.abs(guard.z - PLAYER_Z) < 35 && Math.abs(player.visualLane - turboLane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
+    if (!devHacks.godMode && Math.abs(guard.z - PLAYER_Z) < 35 && Math.abs(player.visualLane - turboLane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
       turboState = "idle";
       triggerGameOver();
       return;
@@ -143,6 +172,10 @@ function update(dt) {
 
   runTime += dt;
   const active = getActiveChaser();
+  if (devHacks.infiniteCoins) {
+    coins = 9999;
+    markDevCheatUsed();
+  }
   if (execOrderTimer > 0) {
     execOrderTimer = Math.max(0, execOrderTimer - dt);
     if (execOrderType === "taxed_lane" && player.lane === execOrderLane) {
@@ -199,8 +232,8 @@ function update(dt) {
             ultStage = 1;
             ultShipZ = 2200;
             ultShipMarkers = [];
-            ultLastShipLane = -1;
-            ultLastHeliLane = -1;
+            ultTargetHistory = [];
+            ultLastTargetLane = -1;
             showToast("Lanes cleared! HORMUZ BLOCKADE incoming!");
           }
           ultTimeScale = 1.0;
@@ -224,15 +257,11 @@ function update(dt) {
               showToast("3/3: HELICOPTERS JOINING! Dodge Blue & Red!");
             }
 
-            // Ship rockets one by one — never aim at the same point as the previous ship
+            // Share lane history between ships and helicopters to avoid repeated targeting.
             ultShipFireTimer -= dt;
             if (ultShipFireTimer <= 0) {
               ultShipFireTimer = 1.1;
-              const shipLanes = [0, 1, 2].filter((l) => l !== ultLastShipLane);
-              const targetLane = (player.lane !== ultLastShipLane && Math.random() < 0.75)
-                ? player.lane
-                : shipLanes[Math.floor(Math.random() * shipLanes.length)];
-              ultLastShipLane = targetLane;
+              const targetLane = chooseUltimateTargetLane();
               ultShipMarkers.push({
                 kind: "ship",
                 lane: targetLane,
@@ -241,22 +270,18 @@ function update(dt) {
                 fromZ: ultShipZ,
                 color: "#38bdf8",
                 timer: 0,
-                dur: 0.95
+                dur: 0.78
               });
               ultShipTurn++;
               SoundFX.turbo();
             }
 
-            // Helicopters join in Stage 3 (ultTimer >= 30.0) — never aim at the same point as the previous heli
+            // Helicopters join Stage 3 (ultTimer >= 30.0) and share ship target history.
             if (ultTimer >= 30.0) {
               ultHeliFireTimer -= dt;
               if (ultHeliFireTimer <= 0) {
                 ultHeliFireTimer = 1.3;
-                const heliLanes = [0, 1, 2].filter((l) => l !== ultLastHeliLane);
-                const targetLane = (player.lane !== ultLastHeliLane && Math.random() < 0.75)
-                  ? player.lane
-                  : heliLanes[Math.floor(Math.random() * heliLanes.length)];
-                ultLastHeliLane = targetLane;
+                const targetLane = chooseUltimateTargetLane();
                 const side = ultHeliTurn % 2 === 0 ? -1 : 1;
                 ultShipMarkers.push({
                   kind: "heli",
@@ -265,7 +290,7 @@ function update(dt) {
                   fromSide: side,
                   color: "#ef4444",
                   timer: 0,
-                  dur: 0.9
+                  dur: 0.72
                 });
                 ultHeliTurn++;
                 SoundFX.swap();
@@ -281,10 +306,13 @@ function update(dt) {
               const hitPt = project3D((m.lane - 1) * LANE_WIDTH, 20, m.z);
               spawnParticles(hitPt.x, hitPt.y, m.color, 18);
               screenShakeTimer = 0.25;
-              if (Math.abs(player.visualLane - m.lane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
+              if (!devHacks.godMode && Math.abs(player.visualLane - m.lane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
                 ultActive = false;
                 ultShipMarkers = [];
-                triggerGameOver();
+                const caughtReason = m.kind === "ship"
+                  ? `You stayed in lane ${m.lane + 1} after the ship's blue target marker. A ship-launched missile caught you at ${Math.floor(distance)}m.`
+                  : `You stayed in lane ${m.lane + 1} after the helicopter's red target marker. A helicopter-launched missile caught you at ${Math.floor(distance)}m.`;
+                triggerGameOver(caughtReason);
                 return;
               }
               ultShipMarkers.splice(i, 1);
@@ -319,7 +347,22 @@ function update(dt) {
             ultBlastDir = shotIdx % 2 === 0 ? "behind" : "front";
             SoundFX.turbo();
           }
-          if (ultBlastProgress > 0.65 && ultBlastProgress < 0.92 && Math.abs(player.visualLane - ultBlastLane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
+          if (ultBlastProgress > 0.65 && ultBlastProgress < 0.92) {
+            const moveProgress = (ultBlastProgress - 0.65) / 0.35;
+            const rocketZ = ultBlastDir === "front"
+              ? MAX_VIEW_Z * 0.85 * (1 - moveProgress)
+              : -20 + moveProgress * MAX_VIEW_Z * 0.75;
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+              const obstacle = obstacles[i];
+              const rocketCrossesObstacle = rocketZ + 110 >= obstacle.z
+                && rocketZ - 110 <= obstacle.z + obstacle.depth;
+              if (obstacle.lane === ultBlastLane && rocketCrossesObstacle) {
+                shatterHawkingObstacle(obstacle);
+                obstacles.splice(i, 1);
+              }
+            }
+          }
+          if (!devHacks.godMode && ultBlastProgress > 0.65 && ultBlastProgress < 0.92 && Math.abs(player.visualLane - ultBlastLane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
             ultActive = false; ultBlastLane = -1; triggerGameOver(); return;
           }
         } else {
@@ -418,9 +461,16 @@ function update(dt) {
     const moveMult = (o.type === "bus" || o.type === "fake_bus" || o.type === "car") ? 1.2 : 1.0;
     o.z -= effectiveSpeed * dt * moveMult;
 
-    if (o.z < PLAYER_Z + 42 && o.z + o.depth > PLAYER_Z - 32 && player.invulnTimer <= 0 && boostTimer <= 0) {
-      const laneRange = o.type === "black_hole" ? 0.92 : 0.44;
-      if (Math.abs(player.visualLane - o.lane) < laneRange) {
+    const withinPlayerZone = o.z < PLAYER_Z + 42 && o.z + o.depth > PLAYER_Z - 32;
+    const laneRange = o.type === "black_hole" ? 0.92 : 0.44;
+    if (withinPlayerZone && Math.abs(player.visualLane - o.lane) < laneRange) {
+      if (ultActive && active && active.name === "Hawking") {
+        shatterHawkingObstacle(o);
+        obstacles.splice(i, 1);
+        continue;
+      }
+
+      if (!devHacks.godMode && player.invulnTimer <= 0 && boostTimer <= 0) {
         if (o.type === "fake_bus") {
           const pt = project3D((o.lane - 1) * LANE_WIDTH, 70, o.z);
           spawnParticles(pt.x, pt.y, "#38bdf8", 16);
@@ -481,6 +531,7 @@ function update(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 420 * dt; pt.life -= dt;
+    if (pt.shape === "shard") pt.rotation += pt.spin * dt;
     if (pt.life <= 0) particles.splice(i, 1);
   }
 

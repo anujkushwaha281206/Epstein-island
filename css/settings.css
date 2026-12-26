@@ -40,8 +40,9 @@
 .seg-btn.active { background: #4f46e5; color: #fff; }
 
 #rosterList {
-  flex: 1;
+  flex: 0 0 165px;
   overflow-y: auto;
+  min-height: 120px;
   max-height: 165px;
   display: flex;
   flex-direction: column;
@@ -120,3 +121,82 @@
 .voice-span2 { grid-column: span 2; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .stack { display: flex; flex-direction: column; gap: 9px; }
+
+.dev-character-name {
+  color: #fef08a;
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.dev-summary, .dev-status {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dev-subtitle {
+  margin: 9px 0 5px;
+  color: #a5b4fc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.dev-button-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dev-button-list .btn { justify-content: flex-start; text-align: left; }
+.dev-warning {
+  color: #fcd34d;
+  font-size: 10px;
+  line-height: 1.4;
+  margin: -2px 0 8px;
+}
+.dev-toggle, .dev-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 7px 9px;
+  margin-bottom: 6px;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dev-toggle input { accent-color: #818cf8; }
+.dev-toggle span { display: flex; flex-direction: column; gap: 2px; }
+.dev-toggle small { color: var(--dim); font-size: 9px; font-weight: 500; }
+.dev-range { display: block; }
+.dev-range > span { display: flex; justify-content: space-between; }
+.dev-range input { width: 100%; margin: 6px 0 0; accent-color: #818cf8; }
+.dev-control-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.dev-control-row > * { flex: 1; min-width: 0; }
+.dev-select {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  color: #f8fafc;
+  font-size: 10px;
+  padding: 7px 5px;
+}
+.dev-telemetry {
+  background: #020617;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color: #cbd5e1;
+  font-family: monospace;
+  font-size: 10px;
+  margin-bottom: 7px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 8px;
+  white-space: pre-wrap;
+}

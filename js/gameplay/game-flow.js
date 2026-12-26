@@ -5,6 +5,7 @@
  *********************************************************************/
 function resetRun() {
   stopAllCutscenes();
+  devCheatUsedThisRun = devHacks.godMode || devHacks.infiniteCoins || devHacks.timeScale !== 1;
   score = 0;
   distance = 0;
   coins = 0;
@@ -39,6 +40,8 @@ function resetRun() {
   ultTariffTimer = 0;
   ultShipMarkers = [];
   ultShipZ = 2200;
+  ultTargetHistory = [];
+  ultLastTargetLane = -1;
   pickNextAbility();
 
   guard.lane = 1;
@@ -76,6 +79,13 @@ function resetRun() {
 }
 
 function startGame() {
+  devHacks.godMode = false;
+  devHacks.infiniteCoins = false;
+  devHacks.timeScale = 1;
+  document.getElementById("devGodMode").checked = false;
+  document.getElementById("devInfiniteCoins").checked = false;
+  document.getElementById("devTimeScale").value = "1";
+  document.getElementById("devSpeedValue").textContent = "1.0x";
   resetRun();
   gameState = STATE.PLAYING;
   startScreen.classList.add("hidden");
@@ -183,7 +193,7 @@ function mashBreakFree() {
   if (escapeProgress >= 100) grantEscape("Bonked them! Keep running!");
 }
 
-function triggerGameOver() {
+function triggerGameOver(caughtReason) {
   gameState = STATE.GAME_OVER;
   SoundFX.caught();
   VoiceFX.play("caught");
@@ -192,11 +202,15 @@ function triggerGameOver() {
   stopAllCutscenes();
 
   const finalScore = Math.floor(score);
-  if (finalScore > highScore) {
-    highScore = finalScore;
-    try { localStorage.setItem(HIGH_SCORE_KEY, String(highScore)); } catch (e) {}
+  if (!devCheatUsedThisRun) {
+    if (finalScore > highScore) {
+      highScore = finalScore;
+      try { localStorage.setItem(HIGH_SCORE_KEY, String(highScore)); } catch (e) {}
+    }
+    saveCoinBank(coins);
+  } else {
+    showToast("Developer test run — score and coins were not saved.");
   }
-  saveCoinBank(coins);
   const active = getActiveChaser();
   document.getElementById("startHighScore").textContent = highScore.toLocaleString();
   document.getElementById("overScore").textContent = finalScore.toLocaleString();
@@ -206,9 +220,10 @@ function triggerGameOver() {
   const overAvatar = document.getElementById("overAvatarWrap");
   const jokeBanner = document.getElementById("overJokeBanner");
 
-  document.getElementById("caughtMessage").textContent = active.caughtMessage
+  const reasonMessage = typeof caughtReason === "string" ? caughtReason.trim() : "";
+  document.getElementById("caughtMessage").textContent = reasonMessage || (active.caughtMessage
     ? active.caughtMessage(Math.floor(distance))
-    : `${active.name} caught up to you at ${Math.floor(distance)}m!`;
+    : `${active.name} caught up to you at ${Math.floor(distance)}m!`);
 
   if (active.jokeBanner && jokeBanner) {
     jokeBanner.className = "";
