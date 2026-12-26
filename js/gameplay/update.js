@@ -347,6 +347,8 @@ function spawnBillUltimatePattern(style) {
       lane,
       z: startZ,
       depth: 52,
+      billDropTimer: 0.72,
+      billDropDuration: 0.72,
       billStyle: style,
       billLabel: "END TASK",
       waveSource: true,
@@ -377,6 +379,8 @@ function spawnBillUltimatePattern(style) {
       lane,
       z: startZ,
       depth: isKeyboard ? 150 : isBinary ? 110 : isFirewall ? 130 : 78,
+      billDropTimer: 0.72,
+      billDropDuration: 0.72,
       billStyle: style,
       billLabel: isKeyboard
         ? ["CTRL", "ALT", "DEL"][(billEffects.ultimatePatternIndex + index) % 3]
@@ -449,6 +453,7 @@ function update(dt) {
         const ultimateDuration = active.ultimate.duration || 24;
         ultTimeScale = 1.0;
         ultBlastLane = -1;
+        billEffects.ultimateIntroRemaining = Math.max(0, billEffects.ultimateIntroRemaining - dt);
 
         if (ultTimer < 8) {
           ultStage = 0;
@@ -771,6 +776,14 @@ function update(dt) {
 
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
+    if (o.billDropTimer > 0) {
+      o.billDropTimer = Math.max(0, o.billDropTimer - dt);
+      if (o.billDropTimer === 0) {
+        const landing = project3D((o.lane - 1) * LANE_WIDTH, 24, o.z + o.depth * 0.5);
+        spawnParticles(landing.x, landing.y, o.billStyle === "keyboard" ? "#a855f7" : "#38bdf8", 10);
+        screenShakeTimer = Math.max(screenShakeTimer, 0.12);
+      }
+    }
     const moveMult = (o.type === "bus" || o.type === "fake_bus" || o.type === "car") ? 1.2 : 1.0;
     const ambushMult = o.billTrafficAmbush ? 1.25 : 1;
     o.z -= effectiveSpeed * dt * moveMult * ambushMult;

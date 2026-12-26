@@ -491,6 +491,22 @@ function drawObstacle(o) {
   const s = pF.scale;
   if (s <= 0.04) return;
 
+  const isBillDropping = o.billDropTimer > 0 && o.billDropDuration > 0;
+  if (isBillDropping) {
+    const dropOffset = height * 0.42 * Math.min(1, o.billDropTimer / o.billDropDuration);
+    ctx.save();
+    ctx.translate(0, -dropOffset);
+    const trail = ctx.createLinearGradient(pF.x, pF.y - height * 0.3, pF.x, pF.y - 12 * s);
+    trail.addColorStop(0, "rgba(56, 189, 248, 0)");
+    trail.addColorStop(1, "rgba(56, 189, 248, 0.75)");
+    ctx.strokeStyle = trail;
+    ctx.lineWidth = Math.max(2, 8 * s);
+    ctx.beginPath();
+    ctx.moveTo(pF.x, pF.y - height * 0.28);
+    ctx.lineTo(pF.x, pF.y - 12 * s);
+    ctx.stroke();
+  }
+
   if (o.billTrafficAmbush) {
     ctx.save();
     const pulse = 0.55 + Math.abs(Math.sin(runTime * 10 + o.z * 0.015)) * 0.35;
@@ -515,6 +531,7 @@ function drawObstacle(o) {
 
   if (o.billStyle) {
     drawBillObstacle(o, cx, pF, s);
+    if (isBillDropping) ctx.restore();
     return;
   }
 
@@ -531,6 +548,7 @@ function drawObstacle(o) {
     ctx.strokeStyle = "#fde047"; ctx.lineWidth = Math.max(2, 4 * s);
     ctx.beginPath(); ctx.ellipse(pF.x, cy, r * 0.85, r * 0.24, Math.sin(runTime * 4) * 0.15, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = "#000000"; ctx.beginPath(); ctx.arc(pF.x, cy, r * 0.38, 0, Math.PI * 2); ctx.fill();
+    if (isBillDropping) ctx.restore();
     return;
   }
 
@@ -641,6 +659,8 @@ function drawObstacle(o) {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("SLIDE", (sg.fTL.x + sg.fTR.x) * 0.5, sg.fTL.y + sh * 0.52);
   }
+
+  if (isBillDropping) ctx.restore();
 
   if (o.billTrafficAmbush) {
     const bodyWidth = o.type === "bus" ? 124 : 116;

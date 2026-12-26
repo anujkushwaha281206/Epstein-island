@@ -60,49 +60,34 @@ let billPixelSkyCache = null;
 function drawBillPixelVoidSky() {
   const cell = Math.max(14, Math.min(22, width / 55));
   const phase = Math.floor(runTime * 4);
+  const coverageHeight = Math.min(height, horizonY + height * 0.18);
   const colors = [
-    "rgba(34, 211, 238, 0.22)",
-    "rgba(129, 140, 248, 0.2)",
-    "rgba(248, 113, 113, 0.16)",
-    "rgba(226, 232, 240, 0.2)"
+    "rgba(8, 47, 73, 0.44)",
+    "rgba(30, 64, 175, 0.38)",
+    "rgba(76, 29, 149, 0.34)",
+    "rgba(8, 145, 178, 0.36)"
   ];
-  if (!billPixelSkyCache || billPixelSkyCache.width !== width || billPixelSkyCache.horizonY !== horizonY || billPixelSkyCache.phase !== phase) {
+  if (!billPixelSkyCache
+    || billPixelSkyCache.width !== width
+    || billPixelSkyCache.coverageHeight !== coverageHeight
+    || billPixelSkyCache.phase !== phase) {
     const columns = Math.ceil(width / cell);
-    const rows = Math.ceil(horizonY / cell);
+    const rows = Math.ceil(coverageHeight / cell);
     const staticPaths = colors.map(() => new Path2D());
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
         const noise = (Math.imul(column + 1 + phase * 3, 73856093) ^ Math.imul(row + 1, 19349663)) >>> 0;
-        if (noise % 9 >= 3) continue;
-        const cellWidth = cell * (0.42 + (noise % 5) * 0.09);
-        const cellHeight = cell * (0.36 + ((noise >>> 3) % 5) * 0.1);
-        staticPaths[noise % colors.length].rect(column * cell, row * cell, cellWidth, cellHeight);
+        const x = column * cell;
+        const y = row * cell;
+        staticPaths[noise % colors.length].rect(
+          x,
+          y,
+          Math.min(cell, width - x),
+          Math.min(cell, coverageHeight - y)
+        );
       }
     }
-
-    const centerX = width * 0.51;
-    const centerY = horizonY * 0.45;
-    const radiusX = width * 0.16;
-    const radiusY = horizonY * 0.37;
-    const holeCell = Math.max(12, cell * 0.85);
-    const edge = new Path2D();
-    const hole = new Path2D();
-    for (let y = centerY - radiusY - holeCell; y <= centerY + radiusY + holeCell; y += holeCell) {
-      for (let x = centerX - radiusX - holeCell; x <= centerX + radiusX + holeCell; x += holeCell) {
-        const dx = (x + holeCell * 0.5 - centerX) / radiusX;
-        const dy = (y + holeCell * 0.5 - centerY) / radiusY;
-        const distance = dx * dx + dy * dy;
-        const noise = (Math.floor(x / holeCell) * 31 + Math.floor(y / holeCell) * 17 + phase * 13) >>> 0;
-        if (distance < 1 && noise % 7 !== 0) hole.rect(x, y, holeCell, holeCell);
-        else if (distance < 1.42 && distance > 0.72 && noise % 3 !== 0) edge.rect(x, y, holeCell, holeCell);
-      }
-    }
-    const scanlines = new Path2D();
-    for (let y = 7; y < horizonY; y += 17) {
-      scanlines.moveTo(0, y);
-      scanlines.lineTo(width, y + Math.sin(y + phase) * 2);
-    }
-    billPixelSkyCache = { width, horizonY, phase, staticPaths, edge, hole, scanlines };
+    billPixelSkyCache = { width, coverageHeight, phase, staticPaths };
   }
 
   ctx.save();
@@ -110,13 +95,6 @@ function drawBillPixelVoidSky() {
     ctx.fillStyle = color;
     ctx.fill(billPixelSkyCache.staticPaths[index]);
   });
-  ctx.fillStyle = "rgba(168, 85, 247, 0.55)";
-  ctx.fill(billPixelSkyCache.edge);
-  ctx.fillStyle = "rgba(2, 6, 23, 0.92)";
-  ctx.fill(billPixelSkyCache.hole);
-  ctx.strokeStyle = "rgba(226, 232, 240, 0.14)";
-  ctx.lineWidth = 1;
-  ctx.stroke(billPixelSkyCache.scanlines);
   ctx.restore();
 }
 
@@ -230,71 +208,6 @@ function drawBillBinarySky() {
       ctx.fillText((row + column) % 2 ? "1 0 1" : "0 1 0", x, y);
     }
   }
-  ctx.restore();
-}
-
-function drawBillDigitalBoss() {
-  const scale = Math.max(0.72, Math.min(1.05, width / 900));
-  const x = width * 0.5 + Math.sin(runTime * 0.45) * width * 0.025;
-  const y = horizonY * 0.7 + Math.sin(runTime * 1.8) * 2;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.globalAlpha = 0.96;
-  ctx.shadowColor = "#22d3ee";
-  ctx.shadowBlur = 18;
-  ctx.fillStyle = "rgba(34, 211, 238, 0.2)";
-  ctx.beginPath();
-  ctx.ellipse(0, 78, 52, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#0f172a";
-  ctx.beginPath();
-  ctx.moveTo(-38, 73);
-  ctx.lineTo(-28, 31);
-  ctx.lineTo(-12, 22);
-  ctx.lineTo(12, 22);
-  ctx.lineTo(28, 31);
-  ctx.lineTo(38, 73);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#e2e8f0";
-  ctx.beginPath();
-  ctx.moveTo(-11, 27);
-  ctx.lineTo(0, 41);
-  ctx.lineTo(11, 27);
-  ctx.lineTo(7, 73);
-  ctx.lineTo(-7, 73);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#cbd5e1";
-  ctx.fillRect(-8, 15, 16, 15);
-  ctx.fillStyle = "#f3c6a5";
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 22, 28, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#5b3928";
-  ctx.beginPath();
-  ctx.moveTo(-22, -5);
-  ctx.quadraticCurveTo(-25, -31, 0, -30);
-  ctx.quadraticCurveTo(24, -29, 22, -5);
-  ctx.lineTo(15, -14);
-  ctx.lineTo(-12, -13);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(-12, 0, 5, 2);
-  ctx.fillRect(7, 0, 5, 2);
-  ctx.strokeStyle = "#7c2d12";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-5, 14);
-  ctx.quadraticCurveTo(0, 17, 5, 14);
-  ctx.stroke();
-  ctx.fillStyle = "#86efac";
-  ctx.font = "900 9px monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("MARK ZUCKERBERG", 0, 91);
   ctx.restore();
 }
 
@@ -486,8 +399,6 @@ function drawSkyAndRoad() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, horizonY + 2);
 
-  if (isBillUlt && ultStage === 0) drawBillPixelVoidSky();
-
   if (ultActive && !isBillUlt) {
     ctx.fillStyle = "rgba(255,255,255,0.8)";
     for (let i = 0; i < 28; i++) {
@@ -538,46 +449,7 @@ function drawSkyAndRoad() {
   ctx.fillRect(0, horizonY, width, height - horizonY);
 
   drawDistantCity();
-  if (isBillUlt && ultStage === 0) drawBillErrorCascade();
-  if (isBillUlt && ultStage === 1) drawBillTaskManagerSky();
-  if (isBillUlt && ultStage >= 2) {
-    drawBillBinarySky();
-    drawBillDigitalBoss();
-  }
-  if (isBillUlt && ultStage >= 2) {
-    const mothershipX = width * 0.77 + Math.sin(runTime * 1.1) * width * 0.025;
-    const mothershipY = horizonY * 0.4 + Math.sin(runTime * 2.6) * 5;
-    ctx.save();
-    ctx.translate(mothershipX, mothershipY);
-    const shipScale = Math.max(0.58, Math.min(0.92, width / 1100));
-    ctx.scale(shipScale, shipScale);
-    ctx.fillStyle = "rgba(34, 211, 238, 0.18)";
-    ctx.beginPath();
-    ctx.ellipse(0, 16, 115, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#64748b";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 86, 19, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = "#fef9c3";
-    ctx.beginPath();
-    ctx.ellipse(0, -8, 42, 19, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "900 10px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("CLIPPY CLOUD SERVER", 0, 5);
-    for (let light = -3; light <= 3; light++) {
-      ctx.fillStyle = light % 2 ? "#22d3ee" : "#a855f7";
-      ctx.beginPath();
-      ctx.arc(light * 21, 14, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
+  if (isBillUlt) drawBillPixelVoidSky();
   drawRoadSurface(isTrumpUlt, isBillUlt);
 
   const drawLaneHighlight = (laneIdx, color) => {

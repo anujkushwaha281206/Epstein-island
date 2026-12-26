@@ -16,6 +16,7 @@ window.OFFICERS = window.OFFICERS || [];
   function drawBillFigure(ctx, x, feetY, scale, entry, runPhase, pose) {
     const phase = runPhase || 0;
     const stride = Math.sin(phase * 1.15) * 8;
+    const announce = pose === "announce";
     const frontLaptop = pose === "update" || pose === "corruption" || pose === "traffic";
     const laptopLift = pose !== "run" ? Math.sin(phase * 5) * 2.5 : Math.sin(phase * 1.8) * 1.5;
     const keyTap = Math.sin(phase * 18) * 1.5;
@@ -93,6 +94,20 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.lineTo(22, -62);
       ctx.lineTo(12, -56 - keyTap);
       ctx.stroke();
+    } else if (announce) {
+      ctx.strokeStyle = "#166534";
+      ctx.moveTo(-16, -70);
+      ctx.lineTo(-24, -86);
+      ctx.lineTo(-37, -96 + Math.sin(phase * 4) * 3);
+      ctx.moveTo(16, -70);
+      ctx.lineTo(25, -86);
+      ctx.lineTo(38, -97 - Math.sin(phase * 4) * 3);
+      ctx.stroke();
+      ctx.fillStyle = "#f1c7a4";
+      ctx.beginPath();
+      ctx.arc(-37, -97 + Math.sin(phase * 4) * 3, 5, 0, Math.PI * 2);
+      ctx.arc(38, -98 - Math.sin(phase * 4) * 3, 5, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.strokeStyle = "#f8fafc";
       ctx.moveTo(-16, -70);
@@ -242,7 +257,20 @@ window.OFFICERS = window.OFFICERS || [];
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    if (action === "update") {
+    if (action === "announce") {
+      const pulse = 0.72 + Math.sin(runPhase * 8) * 0.2;
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.94)";
+      ctx.strokeStyle = "#67e8f9";
+      ctx.lineWidth = Math.max(1, 1.8 * scale);
+      ctx.beginPath();
+      ctx.roundRect(-52 * scale, -11 * scale, 104 * scale, 22 * scale, 4 * scale);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ecfeff";
+      ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+      ctx.fillText("ULTIMATE START!", 0, 0);
+    } else if (action === "update") {
       ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = Math.max(1, 1.5 * scale);
@@ -308,6 +336,7 @@ window.OFFICERS = window.OFFICERS || [];
       bill_traffic_cast: "traffic"
     };
     const action = castActions[castType]
+      || (state && state.ultActive && effects.ultimateIntroRemaining > 0 ? "announce" : null)
       || (effects && (effects.updateActive || effects.updateDoneTimer > 0) ? "update" : null)
       || (effects && effects.corruptionRemaining > 0 ? "corruption" : null)
       || (effects && effects.trafficAmbushRemaining > 0 ? "traffic" : null)
@@ -636,7 +665,7 @@ window.OFFICERS = window.OFFICERS || [];
 
   window.OFFICERS.push({
     name: "Bill Gates",
-    src: "1(6).webp",
+    src: "IMGs/1(6).webp",
     type: "image",
     outfit: { shirt: "#166534", pants: "#172554", belt: "#64748b" },
     caughtMessage: function (dist) {
