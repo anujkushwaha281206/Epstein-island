@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Highway Dash - 3-Lane Endless Runner</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/hud.css" />
+  <link rel="stylesheet" href="css/screens.css" />
+  <link rel="stylesheet" href="css/settings.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/carousel-shop.css" />
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ==================== TOP HUD ==================== -->
+  <div id="hudOverlay" class="hidden">
+    <div class="hud-inner">
+      <div class="hud-left">
+        <div class="pill">
+          <div id="hudScore" class="font-game pill-score">0</div>
+          <div class="pill-div"></div>
+          <div id="hudSpeed" class="pill-speed">40 km/h</div>
+        </div>
+        <div class="badge-row">
+          <div class="pill" style="padding: 4px 10px; border-radius: 999px;">
+            <span class="coin-dot"></span>
+            <span id="hudCoins" class="pill-coins">0</span>
+          </div>
+          <div id="powerupBadges" class="badge-row"></div>
+        </div>
+        <div id="ultBarWrap" class="hidden" style="display:flex;align-items:center;gap:6px;background:rgba(15,23,42,0.82);border:1px solid rgba(192,132,252,0.5);border-radius:999px;padding:3px 9px;max-width:170px;">
+          <span id="ultIcon" style="font-size:11px;">🌌</span>
+          <div style="flex:1;height:6px;background:#1e293b;border-radius:999px;overflow:hidden;">
+            <div id="ultBarFill" style="width:0%;height:100%;background:linear-gradient(90deg,#9333ea,#c084fc,#fde047);transition:width 0.15s linear;"></div>
+          </div>
+          <span id="ultPct" style="font-size:9px;font-weight:800;color:#e9d5ff;min-width:24px;text-align:right;">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill" style="padding: 6px 12px; border-radius: 14px;" title="Current Chaser">
+          <span style="font-size:11px;color:#a5b4fc;font-weight:800;text-transform:uppercase;">Chaser:</span>
+          <span id="hudChaserName" style="font-size:12px;font-weight:700;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Officer</span>
+        </div>
+        <button id="muteBtn" class="btn btn-slate btn-icon" title="Toggle Sound" aria-label="Toggle Sound">
+          <span id="soundIcon">&#128266;</span>
+        </button>
+        <button id="pauseBtn" class="btn btn-slate btn-icon" title="Pause (P)" aria-label="Pause">
+          &#10074;&#10074;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <button id="devOptionsBtn" class="btn btn-slate btn-sm" style="position:fixed;bottom:14px;left:14px;z-index:35;opacity:0.9;" title="Toggle Dev Sidebar (H)">
+    &#9881; Dev [H]
+  </button>
+
+  <div id="abilityAlertBanner" class="hidden" style="position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:25;pointer-events:none;display:flex;align-items:center;gap:8px;padding:7px 18px;border-radius:999px;background:rgba(15,23,42,0.88);border:2px solid #38bdf8;box-shadow:0 8px 24px rgba(0,0,0,0.45);font-weight:800;font-size:15px;letter-spacing:0.6px;color:#fff;">
+    <span id="abilityAlertIcon" style="font-size:20px;">🚀</span>
+    <span id="abilityAlertText">TURBO!</span>
+  </div>
+
+  <div id="chaserToast" class="hidden">Officer swapped!</div>
+
+  <!-- ==================== START SCREEN ==================== -->
+  <div id="startScreen" class="overlay">
+    <div class="card">
+      <div class="animate-float">
+        <span class="tag tag-gold">3-Lane City Highway</span>
+        <h1 class="font-game game-title">HIGHWAY DASH</h1>
+      </div>
+      <p class="subtext">Best Run: <strong id="startHighScore">0</strong></p>
+
+      <div id="chaserCarousel" class="carousel-3d">
+        <button id="startPrevBtn" class="carousel-arrow" type="button" aria-label="Previous Chaser">&#9664;</button>
+        <div class="carousel-viewport">
+          <div id="carouselRing" class="carousel-ring"></div>
+        </div>
+        <button id="startNextBtn" class="carousel-arrow" type="button" aria-label="Next Chaser">&#9654;</button>
+      </div>
+      <div id="startChaserLabel" class="preview-name" style="text-align:center;margin:-8px auto 12px;color:#fcd34d;font-size:13px;">Default Police</div>
+      <canvas id="previewCanvasStart" width="62" height="62" class="hidden"></canvas>
+
+      <button id="playBtn" class="btn btn-play font-game">PLAY</button>
+
+      <div class="row-2" style="margin-top:10px;">
+        <button id="openShopFromStart" class="btn btn-indigo" type="button">&#128722; Shop</button>
+        <button id="openSettingsFromStart" class="btn btn-slate" type="button">&#9881; Studio</button>
+      </div>
+
+      <div class="controls-grid">
+        <div class="ctrl-box"><span>&larr; / &rarr; | A/D</span>Switch Lane</div>
+        <div class="ctrl-box"><span>&uarr; / W / Space</span>Jump Barrier</div>
+        <div class="ctrl-box"><span>&darr; / S</span>Slide Sign</div>
+      </div>
+      <p style="font-size:11px;color:#94a3b8;margin-top:10px;">Press <strong>H</strong> anytime for left-side Dev sidebar</p>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE SCREEN ==================== -->
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="card card-sm">
+      <h2 class="font-game" style="font-size:36px;margin-bottom:16px;">PAUSED</h2>
+      <div class="stack">
+        <button id="resumeBtn" class="btn btn-play font-game" style="font-size:19px;padding:12px;">Resume</button>
+        <button id="pauseSwapBtn" class="btn btn-indigo w-full">Swap Chaser (<span id="pauseChaserName">Default Police</span>)</button>
+        <button id="openSettingsFromPause" class="btn btn-slate w-full">Chaser &amp; Audio Studio</button>
+        <button id="pauseRestartBtn" class="btn btn-slate w-full">Restart Run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ESCAPE MINI-EVENT SCREEN ==================== -->
+  <div id="miniEventScreen" class="overlay overlay-event hidden">
+    <div id="miniEventCard" class="card card-sm card-amber">
+      <span id="eventTag" class="tag tag-amber">Close Call!</span>
+      <div class="avatar-box avatar-box-lg" id="eventAvatarTap" style="cursor:pointer;">
+        <canvas id="previewCanvasEvent" width="80" height="80"></canvas>
+      </div>
+      <h2 class="font-game" style="font-size:24px;margin-bottom:4px;">
+        <span id="eventChaserName">Default Police</span> Grabbed You!
+      </h2>
+      <p id="eventSubtitle" class="subtext" style="margin-bottom:6px;">Tap the face or mash <strong style="color:#fde047;">SPACE</strong> before the bar hits 0%!</p>
+
+      <div id="bonkModeWrap">
+        <div class="progress-track">
+          <div id="escapeProgressBar" class="progress-fill" style="width:38%;"></div>
+        </div>
+        <button id="breakFreeBtn" class="btn btn-amber font-game animate-pop">BONK / BREAK FREE!</button>
+      </div>
+
+      <div id="bribeModeWrap" class="hidden">
+        <p style="font-size:12px;color:#fef08a;margin-bottom:10px;font-weight:700;">Coins available: <span id="bribeCoinsHave">0</span></p>
+        <button id="bribePayBtn" class="btn btn-amber font-game">BRIBE (<span id="bribeCostText">10</span> Coins)</button>
+        <button id="bribeRefuseBtn" class="btn btn-slate w-full" style="margin-top:8px;">Refuse (Get Busted)</button>
+      </div>
+
+      <div id="excuseModeWrap" class="hidden stack">
+        <button class="btn btn-slate w-full excuse-btn" data-idx="0">Excuse 1</button>
+        <button class="btn btn-slate w-full excuse-btn" data-idx="1">Excuse 2</button>
+        <button class="btn btn-slate w-full excuse-btn" data-idx="2">Excuse 3</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME OVER SCREEN ==================== -->
+  <div id="gameOverScreen" class="overlay overlay-over hidden">
+    <div class="card card-rose">
+      <span class="tag tag-rose">Busted!</span>
+      <div id="overAvatarWrap" class="avatar-box avatar-box-lg">
+        <canvas id="previewCanvasOver" width="80" height="80"></canvas>
+      </div>
+      <h2 class="font-game" style="font-size:34px;margin-bottom:4px;">CAUGHT!</h2>
+      <p id="caughtMessage" class="subtext">Default Police caught up to you on the highway.</p>
+
+      <div id="overJokeBanner" class="hidden" style="margin:-4px auto 12px;padding:9px 12px;border-radius:14px;font-size:12px;font-weight:800;max-width:290px;"></div>
+
+      <div id="hawkingMiniCutsceneWrap" class="hidden" style="margin:0 auto 14px;width:100%;max-width:280px;border-radius:18px;overflow:hidden;border:2px solid #c084fc;background:#020617;box-shadow:0 10px 24px rgba(192,132,252,0.28);">
+        <canvas id="hawkingMiniCutsceneCanvas" width="280" height="150" style="display:block;width:100%;height:auto;"></canvas>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">Score</div>
+          <div id="overScore" class="stat-val font-game" style="color:#fcd34d;">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Best</div>
+          <div id="overBest" class="stat-val font-game" style="color:#6ee7b7;">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Coins</div>
+          <div id="overCoins" class="stat-val font-game" style="color:#fef08a;">0</div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <button id="restartBtn" class="btn btn-play font-game">PLAY AGAIN</button>
+        <div class="row-2">
+          <button id="overSwapBtn" class="btn btn-indigo">Swap Chaser</button>
+          <button id="overMenuBtn" class="btn btn-slate">Main Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FULLSCREEN CUTSCENE STAGE ==================== -->
+  <div id="hawkingCutsceneWrap" class="hidden" style="position:fixed;inset:0;z-index:80;background:rgba(2,6,23,0.78);backdrop-filter:blur(5px);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;">
+    <div style="position:relative;width:min(92vw,720px);aspect-ratio:280/150;border-radius:24px;overflow:hidden;border:2px solid rgba(192,132,252,0.75);box-shadow:0 24px 60px rgba(0,0,0,0.65);background:#020617;">
+      <canvas id="hawkingCutsceneCanvas" width="560" height="300" style="display:block;width:100%;height:100%;"></canvas>
+      <div style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid rgba(192,132,252,0.65);color:#e9d5ff;font-size:12px;font-weight:800;letter-spacing:0.4px;pointer-events:none;white-space:nowrap;">
+        Click or tap anywhere to skip
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CHASER & AUDIO STUDIO SIDEBAR ==================== -->
+  <div id="settingsModal" class="overlay overlay-modal overlay-sidebar hidden">
+    <div class="card card-modal">
+      <div class="modal-header">
+        <h3 class="font-game">Dev &amp; Studio [H]</h3>
+        <button id="closeSettingsBtn" class="btn btn-slate btn-sm" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-note">
+        Press <code>H</code> anytime to toggle this left sidebar without blocking gameplay.
+      </p>
+
+      <div class="toggle-bar">
+        <span>Officer Mode:</span>
+        <div class="seg-group">
+          <button id="modeFaceBtn" class="seg-btn active" type="button">Face on Body</button>
+          <button id="modeCutoutBtn" class="seg-btn" type="button">Full Cutout</button>
+        </div>
+      </div>
+
+      <div class="toggle-bar" style="flex-wrap:wrap;gap:6px;">
+        <span>Uniform:</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+            Shirt <input id="uniformColorInput" type="color" value="#1e3a8a" style="width:24px;height:22px;border:none;background:none;cursor:pointer;" />
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+            Pants <input id="pantsColorInput" type="color" value="#0f172a" style="width:24px;height:22px;border:none;background:none;cursor:pointer;" />
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+            Belt <input id="beltColorInput" type="color" value="#facc15" style="width:24px;height:22px;border:none;background:none;cursor:pointer;" />
+          </label>
+        </div>
+      </div>
+
+      <div id="rosterList"></div>
+
+      <div class="section-divider">
+        <div class="section-title"><span>Quick Test: Upload Custom Image</span></div>
+        <div class="upload-row">
+          <input id="customChaserName" class="text-input" type="text" placeholder="Guard Name (e.g. Chief)" />
+          <label class="btn btn-indigo btn-sm" style="cursor:pointer;">
+            Choose File
+            <input id="customImageInput" type="file" accept="image/*" style="display:none;" />
+          </label>
+        </div>
+      </div>
+
+      <div class="section-divider">
+        <div class="section-title">
+          <span style="color:#fcd34d;">Voice Notes (AUDIO/ folder)</span>
+          <span id="voicePackBadge" class="status-chip chip-fallback">Voice Pack: Empty (Using Default)</span>
+        </div>
+        <div class="voice-grid">
+          <button class="btn btn-slate btn-sm voice-test-btn" data-voice="slowdown">Slow Down</button>
+          <button class="btn btn-slate btn-sm voice-test-btn" data-voice="wallhit">Wall Hit</button>
+          <button class="btn btn-slate btn-sm voice-test-btn" style="color:#fda4af;" data-voice="caught">Caught</button>
+          <button class="btn btn-slate btn-sm voice-test-btn" style="color:#fcd34d;" data-voice="rescue">Rescue</button>
+          <button class="btn btn-slate btn-sm voice-test-btn voice-span2" style="color:#6ee7b7;" data-voice="escaped">Escaped!</button>
+        </div>
+      </div>
+
+      <div class="section-divider">
+        <div class="section-title">
+          <span style="color:#38bdf8;">Dev Diagnostics</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="exportCoinsJsonBtn" class="btn btn-slate btn-sm" type="button" style="border-color:#facc15;color:#fef08a;">
+              &#128190; Export Coins JSON
+            </button>
+            <button id="debugTriggerUltBtn" class="btn btn-indigo btn-sm" type="button" style="background:linear-gradient(180deg,#a855f7,#6b21a8);border-color:#e9d5ff;">
+              &#9889; Trigger Final Phase (Ult)
+            </button>
+          </div>
+        </div>
+        <div id="debugAbilityButtons" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+        <div id="debugDiagBox" style="font-family:monospace;font-size:10px;line-height:1.45;background:#020617;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:8px;max-height:120px;overflow-y:auto;color:#cbd5e1;white-space:pre-wrap;word-break:break-all;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== POWER SHOP MODAL ==================== -->
+  <div id="shopModal" class="overlay overlay-modal hidden">
+    <div class="card card-modal" style="max-width:410px;">
+      <div class="modal-header">
+        <h3 class="font-game">&#128722; Power Shop</h3>
+        <button id="closeShopBtn" class="btn btn-slate btn-sm" aria-label="Close">&times;</button>
+      </div>
+      <div class="pill" style="margin-bottom:10px;justify-content:center;border-color:rgba(250,204,21,0.5);">
+        <span class="coin-dot"></span>
+        <span style="font-size:12px;color:#cbd5e1;font-weight:700;">Total Banked Coins:</span>
+        <span id="shopTotalCoins" class="pill-coins" style="font-size:15px;">0</span>
+      </div>
+      <p class="modal-note">
+        Spend your highway coins on special runner powers. New powers coming soon!
+      </p>
+      <div class="shop-grid">
+        <div class="shop-slot"><div style="font-size:24px;margin-bottom:4px;">&#9889;</div>Power Slot 1<div style="font-size:10px;color:#94a3b8;margin-top:2px;">Coming Soon</div></div>
+        <div class="shop-slot"><div style="font-size:24px;margin-bottom:4px;">&#128737;</div>Power Slot 2<div style="font-size:10px;color:#94a3b8;margin-top:2px;">Coming Soon</div></div>
+        <div class="shop-slot"><div style="font-size:24px;margin-bottom:4px;">&#129522;</div>Power Slot 3<div style="font-size:10px;color:#94a3b8;margin-top:2px;">Coming Soon</div></div>
+        <div class="shop-slot"><div style="font-size:24px;margin-bottom:4px;">&#128640;</div>Power Slot 4<div style="font-size:10px;color:#94a3b8;margin-top:2px;">Coming Soon</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional Officer Modules -->
+  <!-- Officers (add new ones here) -->
+  <script>
+    window.OFFICERS = [];
+  </script>
+  <script src="officers/stephenHawking.js" onerror="console.info('[Safe Fallback] stephenHawking.js not found')"></script>
+  <script src="officers/stephen_hawking.js" onerror="console.info('[Safe Fallback] stephen_hawking.js not found')"></script>
+  <script src="officers/officer_hawking.js" onerror="console.info('[Safe Fallback] officer_hawking.js not found')"></script>
+  <script src="officers/official_trump.js" onerror="console.info('[Safe Fallback] official_trump.js not found')"></script>
+  <script src="officers/officer_trump.js" onerror="console.info('[Safe Fallback] officer_trump.js not found')"></script>
+  <script src="officers/officer_2.js" onerror="console.info('[Safe Fallback] officer_2.js not found')"></script>
+  <script src="officers/officer_3.js" onerror="console.info('[Safe Fallback] officer_3.js not found')"></script>
+  <script src="officers/officer_4.js" onerror="console.info('[Safe Fallback] officer_4.js not found')"></script>
+  <script src="officers/officer_5.js" onerror="console.info('[Safe Fallback] officer_5.js not found')"></script>
+
+  <!-- Game code (order matters) -->
+  <script src="js/data/config.js"></script>
+  <script src="js/core/chaser-images.js"></script>
+  <script src="js/audio/sound-and-voice.js"></script>
+  <script src="js/core/setup-and-saves.js"></script>
+  <script src="js/ui/chaser-select.js"></script>
+  <script src="js/ui/chaser-drawing.js"></script>
+  <script src="js/core/game-state.js"></script>
+  <script src="js/gameplay/abilities.js"></script>
+  <script src="js/gameplay/game-flow.js"></script>
+  <script src="js/gameplay/controls.js"></script>
+  <script src="js/gameplay/spawning-and-hud.js"></script>
+  <script src="js/gameplay/update.js"></script>
+  <script src="js/render/road-and-sky.js"></script>
+  <script src="js/render/objects-and-characters.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.56);
+  backdrop-filter: blur(4px);
+}
+.overlay-event { z-index: 40; background: rgba(76, 5, 25, 0.62); }
+.overlay-over { z-index: 40; background: rgba(2, 6, 23, 0.78); }
+.overlay-modal { z-index: 50; background: rgba(2, 6, 23, 0.84); }
+
+/* Non-blocking left-side Dev sidebar */
+#settingsModal.overlay-sidebar {
+  inset: 0 auto 0 0;
+  width: auto;
+  background: transparent;
+  backdrop-filter: none;
+  padding: 12px;
+  align-items: stretch;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+#settingsModal.overlay-sidebar .card-modal {
+  width: min(360px, 88vw);
+  max-height: calc(100vh - 24px);
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card-bg);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 26px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+}
+.card-sm { max-width: 360px; }
+.card-amber { border-color: #fbbf24; }
+.card-rose { border-color: rgba(244, 63, 94, 0.75); }
+.card-modal {
+  max-width: 450px;
+  background: var(--card-solid);
+  border-color: rgba(129, 140, 248, 0.55);
+  text-align: left;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+.tag-gold { background: linear-gradient(90deg, #fde047, #f97316); color: #0f172a; }
+.tag-amber { background: #fbbf24; color: #0f172a; }
+.tag-rose { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(251, 113, 133, 0.5); color: #fda4af; }
+
+.game-title {
+  font-size: 46px;
+  line-height: 1.02;
+  background: linear-gradient(180deg, #ffffff, #fef08a 55%, #f59e0b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 6px;
+  letter-spacing: -0.5px;
+}
+.subtext { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+.subtext strong { color: #fcd34d; }
+
+.avatar-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #334155;
+  border: 2px solid #818cf8;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.avatar-box-lg {
+  width: 82px;
+  height: 82px;
+  border-radius: 20px;
+  border-color: #fb7185;
+  margin: 0 auto 12px;
+}
+.preview-name { font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ctrl-box {
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 7px 5px;
+}
+.ctrl-box span { display: block; color: #fff; font-weight: 700; margin-bottom: 2px; }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.stat-box {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 10px 6px;
+}
+.stat-lbl { font-size: 10px; text-transform: uppercase; font-weight: 700; color: var(--dim); }
+.stat-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
+
+.progress-track {
+  width: 100%;
+  height: 18px;
+  background: #1e293b;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  margin: 14px 0;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fde047, #34d399);
+  transition: width 0.08s linear;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.modal-header h3 { font-size: 20px; }
+.modal-note { font-size: 12px; color: var(--muted); line-height: 1.4; margin-bottom: 10px; }

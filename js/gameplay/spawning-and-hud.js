@@ -1,0 +1,158 @@
+"use strict";
+
+/*********************************************************************
+ * 11. SPAWNERS & UPDATE LOOP
+ *********************************************************************/
+const CAR_COLORS = ["#ef4444", "#2563eb", "#10b981", "#f59e0b", "#a855f7", "#e2e8f0"];
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 180,
+      vy: (Math.random() - 0.85) * 180,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+      size: 3 + Math.random() * 4,
+      color
+    });
+  }
+}
+
+function spawnFloatingText(x, y, text, color = "#f87171") {
+  floatingTexts.push({
+    x,
+    y,
+    text,
+    color,
+    life: 1.0,
+    maxLife: 1.0
+  });
+}
+
+function spawnObstaclePattern() {
+  const roll = Math.random();
+  const laneA = Math.floor(Math.random() * 3);
+  const startZ = MAX_VIEW_Z - 120;
+
+  if (roll < 0.35) {
+    obstacles.push({ type: "bus", lane: laneA, z: startZ, depth: 220, color: Math.random() < 0.5 ? "#eab308" : "#0284c7" });
+  } else if (roll < 0.62) {
+    obstacles.push({ type: "car", lane: laneA, z: startZ, depth: 135, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] });
+    if (Math.random() < 0.45) {
+      const laneB = (laneA + 1 + Math.floor(Math.random() * 2)) % 3;
+      obstacles.push({ type: Math.random() < 0.5 ? "barrier" : "gantry", lane: laneB, z: startZ, depth: 26 });
+    }
+  } else if (roll < 0.82) {
+    obstacles.push({ type: "barrier", lane: laneA, z: startZ, depth: 26 });
+  } else {
+    obstacles.push({ type: "gantry", lane: laneA, z: startZ, depth: 24 });
+  }
+
+  if (Math.random() < 0.16) {
+    const pwZ = startZ - 180;
+    const clearPwLanes = [0, 1, 2].filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < pwZ + 140 && o.z + o.depth > pwZ - 140));
+    if (clearPwLanes.length > 0) {
+      powerups.push({ type: Math.random() < 0.5 ? "magnet" : "boost", lane: clearPwLanes[Math.floor(Math.random() * clearPwLanes.length)], z: pwZ });
+    }
+  }
+}
+
+function spawnCoinLine() {
+  const count = 4 + Math.floor(Math.random() * 3);
+  const startZ = MAX_VIEW_Z - 260;
+  const endZ = startZ + (count - 1) * 95;
+  const pad = 110;
+  const clearLanes = [0, 1, 2].filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < endZ + pad && o.z + o.depth > startZ - pad));
+  if (clearLanes.length === 0) return;
+  const lane = clearLanes[Math.floor(Math.random() * clearLanes.length)];
+  for (let i = 0; i < count; i++) coinItems.push({ lane, z: startZ + i * 95, y: 46, collected: false });
+}
+
+function updateHUD() {
+  hudScore.textContent = Math.floor(score).toLocaleString();
+  hudSpeed.textContent = `${Math.round((speed / 480) * 40)} km/h`;
+  hudCoins.textContent = coins.toLocaleString();
+
+  let html = "";
+  if (magnetTimer > 0) html += `<span class="badge badge-pink">Magnet ${Math.ceil(magnetTimer)}s</span>`;
+  if (boostTimer > 0) html += `<span class="badge badge-cyan">Boost ${Math.ceil(boostTimer)}s</span>`;
+  if (execOrderTimer > 0) {
+    const orderLabels = {
+      no_jump: "NO JUMP",
+      no_slide: "NO SLIDE",
+      no_left: "NO LEFT",
+      no_right: "NO RIGHT",
+      speed_boost: "SPEED SURGE",
+      slow_down: "SLOW DOWN",
+      reverse_controls: "REVERSED",
+      taxed_lane: "TAX LANE"
+    };
+    html += `<span class="badge" style="background:#f97316;color:#fff;">${orderLabels[execOrderType] || "EXEC ORDER"} ${Math.ceil(execOrderTimer)}s</span>`;
+  }
+  if (redCarpetTimer > 0) html += `<span class="badge" style="background:#dc2626;color:#fef08a;">📸 PAPARAZZI ${Math.ceil(redCarpetTimer)}s</span>`;
+
+  const active = getActiveChaser();
+  const alertBanner = document.getElementById("abilityAlertBanner");
+  const alertIcon = document.getElementById("abilityAlertIcon");
+  const alertText = document.getElementById("abilityAlertText");
+  let showCenterAlert = false;
+
+  if (active && Array.isArray(active.abilities) && active.abilities.length > 0 && nextAbility) {
+    const color = nextAbility.badgeColor || "#38bdf8";
+    const icon = nextAbility.icon || "⚡";
+    let label = `${icon} ${nextAbility.badgeLabel} in ${Math.max(0, Math.ceil(abilityCooldown))}s`;
+    if (castState.type || turboState === "charging") {
+      label = `${icon} ${nextAbility.badgeLabel}!`;
+      showCenterAlert = true;
+      if (alertBanner && alertIcon && alertText) {
+        alertIcon.textContent = icon;
+        alertText.textContent = castState.type === "tariff_cast"
+          ? "TRUMP IS STEALING YOUR MONEY!"
+          : (nextAbility.badgeLabel + "!");
+        alertBanner.style.borderColor = color;
+      }
+    } else if (turboState === "firing") {
+      label = "🚀 TURBO BLAST!";
+      showCenterAlert = true;
+      if (alertBanner && alertIcon && alertText) {
+        alertIcon.textContent = "🚀";
+        alertText.textContent = "TURBO BLAST!";
+        alertBanner.style.borderColor = "#38bdf8";
+      }
+    }
+    html += `<span class="badge" style="background:${color};color:#020617;">${label}</span>`;
+  }
+  if (alertBanner) alertBanner.classList.toggle("hidden", !showCenterAlert);
+
+  const ultWrap = document.getElementById("ultBarWrap");
+  const ultFill = document.getElementById("ultBarFill");
+  const ultPct = document.getElementById("ultPct");
+  const ultIcon = document.getElementById("ultIcon");
+  if (ultWrap && active && active.ultimate) {
+    ultWrap.classList.remove("hidden");
+    if (ultIcon) ultIcon.textContent = active.ultimate.icon || "🌌";
+    const pct = ultActive ? 100 : Math.min(100, Math.floor((ultCharge / (active.ultimate.chargeTime || 90)) * 100));
+    if (ultFill) ultFill.style.width = `${pct}%`;
+    if (ultPct) ultPct.textContent = ultActive ? "ULT!" : `${pct}%`;
+    if (ultActive && alertBanner && alertIcon && alertText) {
+      if (active.name === "Trump") {
+        if (ultStage === 0) { alertIcon.textContent = "💨"; alertText.textContent = "1/3 TARIFF DASH! DODGE TRUMP!"; alertBanner.style.borderColor = "#facc15"; }
+        else if (ultStage === 1) { alertIcon.textContent = "⏳"; alertText.textContent = "NEXT: HORMUZ BLOCKADE..."; alertBanner.style.borderColor = "#f97316"; }
+        else if (ultStage === 2) { alertIcon.textContent = "🚢"; alertText.textContent = "2/3 SHIPS FIRING! DODGE BLUE!"; alertBanner.style.borderColor = "#38bdf8"; }
+        else if (ultStage === 3) { alertIcon.textContent = "🚁"; alertText.textContent = "3/3 SHIPS + HELIS! DODGE BOTH!"; alertBanner.style.borderColor = "#f43f5e"; }
+        else { alertIcon.textContent = "🚢"; alertText.textContent = `3/3 BLOCKADE ${ultBlastIndex + 1}/${ultBlastTotal}`; alertBanner.style.borderColor = "#f43f5e"; }
+      } else {
+        if (ultTimer < 4.0) { alertIcon.textContent = "🌌"; alertText.textContent = "1/3 EVENT HORIZON!"; alertBanner.style.borderColor = "#c084fc"; }
+        else if (ultTimer < 6.5) { alertIcon.textContent = "⏳"; alertText.textContent = "NEXT: TIME DILATION..."; alertBanner.style.borderColor = "#fbbf24"; }
+        else if (ultTimer < 11.5) { const isSlow = ultTimeScale < 0.9; alertIcon.textContent = isSlow ? "🐢" : "⚡"; alertText.textContent = isSlow ? "2/3 TIME: SLOW-MO!" : "2/3 TIME: HYPER SPEED!"; alertBanner.style.borderColor = isSlow ? "#38bdf8" : "#f43f5e"; }
+        else if (ultTimer < 14.0) { alertIcon.textContent = "⚠️"; alertText.textContent = "NEXT: ROCKET BARRAGE!"; alertBanner.style.borderColor = "#f59e0b"; }
+        else { alertIcon.textContent = "🚀"; alertText.textContent = `3/3 BARRAGE ${ultBlastIndex + 1}/${ultBlastTotal} (${ultBlastDir === "front" ? "FROM FRONT" : "FROM BEHIND"})`; alertBanner.style.borderColor = "#f43f5e"; }
+      }
+      alertBanner.classList.remove("hidden");
+    }
+  } else if (ultWrap) {
+    ultWrap.classList.add("hidden");
+  }
+  powerupBadges.innerHTML = html;
+}

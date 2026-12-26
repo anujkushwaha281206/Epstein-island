@@ -1,0 +1,500 @@
+"use strict";
+
+function isLaneBlockedForGuard(laneIdx, zMin, zMax) {
+  for (let i = 0; i < obstacles.length; i++) {
+    const o = obstacles[i];
+    if ((o.type === "bus" || o.type === "car") && o.lane === laneIdx && o.z < zMax && o.z + o.depth > zMin) return true;
+  }
+  return false;
+}
+
+function updateGuardAI(dt) {
+  const active = getActiveChaser();
+  const hasAbilities = active && Array.isArray(active.abilities) && active.abilities.length > 0;
+
+  if (castState.type) {
+    castState.timer += dt;
+    if (castState.timer >= castState.duration) {
+      const cb = castState.onComplete;
+      castState.type = null;
+      castState.onComplete = null;
+      if (typeof cb === "function") cb();
+      pickNextAbility();
+    }
+  } else if (turboState === "charging") {
+    turboChargeTimer -= dt;
+    if (turboChargeTimer <= 0) {
+      turboState = "firing";
+      guard.targetZ = PLAYER_Z + 120;
+      SoundFX.turbo();
+    }
+  } else if (turboState === "firing") {
+    guard.z += 520 * dt;
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      if (o.lane === turboLane && o.z < guard.z + 90 && o.z + o.depth > guard.z - 20) {
+        const pt = project3D((o.lane - 1) * LANE_WIDTH, 50, o.z);
+        spawnParticles(pt.x, pt.y, "#38bdf8", 12);
+        obstacles.splice(i, 1);
+      }
+    }
+    if (Math.abs(guard.z - PLAYER_Z) < 35 && Math.abs(player.visualLane - turboLane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
+      turboState = "idle";
+      triggerGameOver();
+      return;
+    }
+    if (guard.z > PLAYER_Z + 260) {
+      turboState = "idle";
+      guard.z = GUARD_NORMAL_Z;
+      guard.targetZ = GUARD_NORMAL_Z;
+      pickNextAbility();
+    }
+  } else if (hasAbilities && nextAbility && !ultActive && !waitingForVoice) {
+    abilityCooldown -= dt;
+    if (abilityCooldown <= 0) {
+      const ab = nextAbility;
+      waitingForVoice = true;
+      if (ab.announce) showToast(ab.announce);
+      VoiceFX.play(ab.id, ab.voiceLine || ab.announce, () => {
+        waitingForVoice = false;
+        if (gameState !== STATE.PLAYING) return;
+        if (typeof ab.onStart === "function") ab.onStart(buildAbilityContext());
+        else pickNextAbility();
+      }, 12000);
+    }
+  }
+
+  if (turboState === "idle") {
+    if (stumbleTimer > 0) { stumbleTimer -= dt; guard.targetZ = GUARD_CLOSE_Z; }
+    else guard.targetZ = GUARD_NORMAL_Z;
+    guard.z += (guard.targetZ - guard.z) * Math.min(1, dt * 3.5);
+  }
+
+  if (guard.isJumping) {
+    guard.y += guard.vy * dt;
+    guard.vy -= 1480 * dt;
+    if (guard.y <= 0) { guard.y = 0; guard.vy = 0; guard.isJumping = false; }
+  }
+  if (guard.isSliding) {
+    guard.slideTimer -= dt;
+    if (guard.slideTimer <= 0) guard.isSliding = false;
+  }
+
+  const lookAhead = 220;
+  let mustDodgeSolid = false, shouldJump = false, shouldSlide = false;
+  for (let i = 0; i < obstacles.length; i++) {
+    const o = obstacles[i];
+    const distAhead = o.z - guard.z;
+    if (!(o.z < guard.z + lookAhead && o.z + o.depth > guard.z - 25)) continue;
+    if (o.lane === guard.lane) {
+      if (o.type === "bus" || o.type === "car") mustDodgeSolid = true;
+      else if (o.type === "barrier" && distAhead > -15 && distAhead < 145) shouldJump = true;
+      else if (o.type === "gantry" && distAhead > -15 && distAhead < 155) shouldSlide = true;
+    }
+  }
+
+  if (turboState === "idle") {
+    if (mustDodgeSolid) {
+      const candidates = [0, 1, 2].filter((l) => l !== guard.lane && !isLaneBlockedForGuard(l, guard.z - 20, guard.z + lookAhead + 90));
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => Math.abs(a - player.lane) - Math.abs(b - player.lane));
+        guard.lane = candidates[0];
+      }
+    } else if (guard.lane !== player.lane) {
+      const nextLane = guard.lane + Math.sign(player.lane - guard.lane);
+      if (!isLaneBlockedForGuard(nextLane, guard.z - 30, guard.z + lookAhead + 110)) guard.lane = nextLane;
+    }
+  }
+
+  if ((shouldJump || ((active.name === "Hawking" || active.name === "Trump") && shouldSlide)) && !guard.isJumping && !mustDodgeSolid) {
+    guard.isJumping = true;
+    guard.isSliding = false;
+    guard.vy = 520;
+  } else if (shouldSlide && !guard.isSliding && !guard.isJumping && !mustDodgeSolid) {
+    guard.isSliding = true;
+    guard.slideTimer = 0.62;
+  }
+
+  guard.visualLane += (guard.lane - guard.visualLane) * Math.min(1, dt * 11);
+}
+
+function update(dt) {
+  clouds.forEach((c) => {
+    c.x += c.speed * dt;
+    if (c.x > 1.25) c.x = -0.25;
+  });
+
+  if (gameState === STATE.MINI_EVENT) {
+    if (escapeMode === "bonk") {
+      escapeProgress = Math.max(0, escapeProgress - dt * 16);
+      document.getElementById("escapeProgressBar").style.width = `${escapeProgress}%`;
+      if (escapeProgress <= 0) triggerGameOver();
+    }
+    return;
+  }
+
+  if (gameState === STATE.START) {
+    roadScroll += 280 * dt;
+    player.runPhase += dt * 10;
+    return;
+  }
+
+  if (gameState !== STATE.PLAYING) return;
+
+  runTime += dt;
+  const active = getActiveChaser();
+  if (execOrderTimer > 0) {
+    execOrderTimer = Math.max(0, execOrderTimer - dt);
+    if (execOrderType === "taxed_lane" && player.lane === execOrderLane) {
+      execOrderTick -= dt;
+      if (execOrderTick <= 0) {
+        execOrderTick = 0.9;
+        if (coins > 0) {
+          coins--;
+          const pt = project3D((player.visualLane - 1) * LANE_WIDTH, 75, PLAYER_Z);
+          spawnFloatingText(pt.x, pt.y - 30, "-1", "#f87171");
+        }
+      }
+    }
+  }
+  if (redCarpetTimer > 0) redCarpetTimer = Math.max(0, redCarpetTimer - dt);
+
+  if (active && active.ultimate) {
+    const chargeTime = active.ultimate.chargeTime || 90;
+    if (!ultActive) {
+      ultCharge += dt;
+      if (ultCharge >= chargeTime && !waitingForVoice) startOfficerUltimateNow();
+    } else {
+      ultTimer += dt;
+      if (active.name === "Trump") {
+        // Clear all upcoming cars & obstacles during ALL 3 stages
+        obstacles = [];
+
+        if (ultTimer < 16.0) {
+          // Stage 1 (Longer): Single Trump rapidly switching lanes with Golden Tariff Vacuum
+          ultStage = 0;
+          ultTimeScale = 1.15;
+          ultBlastLane = -1;
+          ultDashTimer -= dt;
+          if (ultDashTimer <= 0) {
+            ultDashTimer = 0.68;
+            // Tax player with the same Tariff Vacuum rules if caught in Trump's lane
+            if (player.lane === ultDashLane) {
+              const taxAmt = Math.random() < 0.5 ? 10 : 15;
+              buildAbilityContext().taxPlayerIfInLane([ultDashLane], taxAmt);
+              if (gameState !== STATE.PLAYING) return;
+            }
+            const choices = [0, 1, 2].filter((l) => l !== ultDashLane);
+            // Bias toward player's lane for skill-based dodging
+            ultDashLane = (player.lane !== ultDashLane && Math.random() < 0.72)
+              ? player.lane
+              : choices[Math.floor(Math.random() * choices.length)];
+            guard.lane = ultDashLane;
+            ultTariffLane = ultDashLane;
+            SoundFX.lane();
+          }
+          guard.visualLane += (ultDashLane - guard.visualLane) * Math.min(1, dt * 15);
+        } else if (ultTimer < 18.0) {
+          if (ultStage < 1) {
+            ultStage = 1;
+            ultShipZ = 2200;
+            ultShipMarkers = [];
+            ultLastShipLane = -1;
+            ultLastHeliLane = -1;
+            showToast("Lanes cleared! HORMUZ BLOCKADE incoming!");
+          }
+          ultTimeScale = 1.0;
+          ultTariffLane = -1;
+        } else if (ultTimer < 42.0) {
+          if (ultStage < 2) {
+            ultStage = 2;
+            screenShakeTimer = 0.55;
+            SoundFX.turbo();
+            showToast("2/3: 3 SHIPS ONLY! Dodge the Blue Markers!");
+          }
+          ultTimeScale = 1.0;
+
+          // Move 3 ships toward player from forward & stop at formation point (z = 1150)
+          if (ultShipZ > 1150) {
+            ultShipZ = Math.max(1150, ultShipZ - 480 * dt);
+          } else {
+            // Stage 2 (18.0–30.0s): Ships only | Stage 3 (30.0–42.0s): Ships + Helicopters
+            if (ultTimer >= 30.0 && ultStage < 3) {
+              ultStage = 3;
+              showToast("3/3: HELICOPTERS JOINING! Dodge Blue & Red!");
+            }
+
+            // Ship rockets one by one — never aim at the same point as the previous ship
+            ultShipFireTimer -= dt;
+            if (ultShipFireTimer <= 0) {
+              ultShipFireTimer = 1.1;
+              const shipLanes = [0, 1, 2].filter((l) => l !== ultLastShipLane);
+              const targetLane = (player.lane !== ultLastShipLane && Math.random() < 0.75)
+                ? player.lane
+                : shipLanes[Math.floor(Math.random() * shipLanes.length)];
+              ultLastShipLane = targetLane;
+              ultShipMarkers.push({
+                kind: "ship",
+                lane: targetLane,
+                z: PLAYER_Z,
+                fromLane: ultShipTurn % 3,
+                fromZ: ultShipZ,
+                color: "#38bdf8",
+                timer: 0,
+                dur: 0.95
+              });
+              ultShipTurn++;
+              SoundFX.turbo();
+            }
+
+            // Helicopters join in Stage 3 (ultTimer >= 30.0) — never aim at the same point as the previous heli
+            if (ultTimer >= 30.0) {
+              ultHeliFireTimer -= dt;
+              if (ultHeliFireTimer <= 0) {
+                ultHeliFireTimer = 1.3;
+                const heliLanes = [0, 1, 2].filter((l) => l !== ultLastHeliLane);
+                const targetLane = (player.lane !== ultLastHeliLane && Math.random() < 0.75)
+                  ? player.lane
+                  : heliLanes[Math.floor(Math.random() * heliLanes.length)];
+                ultLastHeliLane = targetLane;
+                const side = ultHeliTurn % 2 === 0 ? -1 : 1;
+                ultShipMarkers.push({
+                  kind: "heli",
+                  lane: targetLane,
+                  z: PLAYER_Z,
+                  fromSide: side,
+                  color: "#ef4444",
+                  timer: 0,
+                  dur: 0.9
+                });
+                ultHeliTurn++;
+                SoundFX.swap();
+              }
+            }
+          }
+
+          // Update active markers & check pinpoint impact
+          for (let i = ultShipMarkers.length - 1; i >= 0; i--) {
+            const m = ultShipMarkers[i];
+            m.timer += dt;
+            if (m.timer >= m.dur) {
+              const hitPt = project3D((m.lane - 1) * LANE_WIDTH, 20, m.z);
+              spawnParticles(hitPt.x, hitPt.y, m.color, 18);
+              screenShakeTimer = 0.25;
+              if (Math.abs(player.visualLane - m.lane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
+                ultActive = false;
+                ultShipMarkers = [];
+                triggerGameOver();
+                return;
+              }
+              ultShipMarkers.splice(i, 1);
+            }
+          }
+        } else {
+          ultActive = false; ultStage = 0; ultTimeScale = 1.0; ultBlastLane = -1; ultBlastIndex = -1;
+          ultShipMarkers = [];
+          score += 500; coins += 20; SoundFX.escape();
+          showToast("TRADE DEAL SIGNED! +500 Score & +20 Coins!");
+        }
+      } else {
+        if (ultTimer < 4.0) {
+          ultStage = 0; ultTimeScale = 1.18; ultBlastLane = -1;
+        } else if (ultTimer < 6.5) {
+          if (ultStage < 1) { ultStage = 1; showToast("Event Horizon fading... Time Dilation in 2.5s!"); }
+          ultTimeScale = 1.0; ultBlastLane = -1;
+        } else if (ultTimer < 11.5) {
+          if (ultStage < 2) { ultStage = 2; SoundFX.turbo(); showToast("2/3: TIME DILATION! Watch the speed!"); }
+          ultTimeScale = (Math.floor((ultTimer - 6.5) * 0.95) % 2 === 0) ? 0.55 : 1.65;
+          ultBlastLane = -1;
+        } else if (ultTimer < 14.0) {
+          if (ultStage < 3) { ultStage = 3; screenShakeTimer = 0.5; showToast("Watch out! Rocket Barrage in 2.5s!"); }
+          ultTimeScale = 1.0; ultBlastLane = -1;
+        } else if (ultTimer < 14.0 + ultBlastTotal * 1.4) {
+          ultStage = 4; ultTimeScale = 1.0;
+          const shotIdx = Math.floor((ultTimer - 14.0) / 1.4);
+          ultBlastProgress = ((ultTimer - 14.0) % 1.4) / 1.4;
+          if (shotIdx !== ultBlastIndex) {
+            ultBlastIndex = shotIdx;
+            ultBlastLane = player.lane;
+            ultBlastDir = shotIdx % 2 === 0 ? "behind" : "front";
+            SoundFX.turbo();
+          }
+          if (ultBlastProgress > 0.65 && ultBlastProgress < 0.92 && Math.abs(player.visualLane - ultBlastLane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
+            ultActive = false; ultBlastLane = -1; triggerGameOver(); return;
+          }
+        } else {
+          ultActive = false; ultStage = 0; ultTimeScale = 1.0; ultBlastLane = -1; ultBlastIndex = -1;
+          score += 500; SoundFX.escape();
+          showToast("Survived Final Phase! +500 Bonus!");
+        }
+      }
+    }
+  } else {
+    ultTimeScale = 1.0;
+    ultBlastLane = -1;
+  }
+
+  const onRedCarpet = redCarpetTimer > 0 && Math.abs(player.visualLane - redCarpetLane) < 0.48;
+  if (onRedCarpet) {
+    paparazziExposure += dt;
+    if (paparazziExposure >= 0.18 && paparazziBurstTimer <= 0) {
+      paparazziBurstTimer = 2.4;
+      showToast("📸 FLASHED BY THE PAPARAZZI!");
+    }
+  } else {
+    paparazziExposure = Math.max(0, paparazziExposure - dt * 0.6);
+  }
+  if (paparazziBurstTimer > 0) {
+    paparazziBurstTimer = Math.max(0, paparazziBurstTimer - dt);
+    paparazziFlashCooldown -= dt;
+    if (paparazziFlashCooldown <= 0) {
+      paparazziFlashAlpha = 0.85 + Math.random() * 0.15;
+      paparazziFlashCooldown = 0.05 + Math.random() * 0.06;
+      SoundFX.swap();
+    }
+  }
+  if (paparazziFlashAlpha > 0) {
+    paparazziFlashAlpha = Math.max(0, paparazziFlashAlpha - dt * 6.5);
+  }
+
+  const isBoss = active && (active.name === "Hawking" || active.name === "Trump");
+  const expSpeedFactor = isBoss ? Math.min(2.2, Math.pow(1.06, runTime / 6)) : 1.0;
+  const execSpeedMult = execOrderTimer > 0 ? (execOrderType === "speed_boost" ? 1.45 : execOrderType === "slow_down" ? 0.62 : 1.0) : 1.0;
+  const carpetMult = onRedCarpet ? 1.15 : 1.0;
+  const scoreMult = (boostTimer > 0 ? 1.8 : 1.0) * (ultActive && active.name === "Trump" && ultStage === 2 ? 2.0 : 1.0);
+  const effectiveSpeed = (boostTimer > 0 ? speed * 1.4 : speed) * ultTimeScale * carpetMult * expSpeedFactor * execSpeedMult;
+  speed = Math.min(maxSpeed, 480 + runTime * 4.5);
+
+  roadScroll += effectiveSpeed * dt;
+  distance += (effectiveSpeed / 100) * dt * 2.2;
+  score += (effectiveSpeed / 18) * dt * scoreMult;
+
+  if (screenShakeTimer > 0) screenShakeTimer = Math.max(0, screenShakeTimer - dt);
+  if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
+  if (boostTimer > 0) boostTimer = Math.max(0, boostTimer - dt);
+  if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+
+  updateGuardAI(dt);
+
+  if (runTime > 8 && runTime - lastSlowdownCue > 16 && stumbleTimer > 0) {
+    lastSlowdownCue = runTime;
+    VoiceFX.play("slowdown");
+  }
+
+  player.visualLane += (player.lane - player.visualLane) * Math.min(1, dt * 14);
+  player.runPhase += dt * (12 + (effectiveSpeed - 480) * 0.008);
+
+  if (player.isJumping) {
+    player.y += player.vy * dt;
+    player.vy -= 1520 * dt;
+    if (player.y <= 0) { player.y = 0; player.vy = 0; player.isJumping = false; }
+  }
+  if (player.isSliding) {
+    player.slideTimer -= dt;
+    if (player.slideTimer <= 0) player.isSliding = false;
+  }
+
+  props.forEach((p) => {
+    p.z -= effectiveSpeed * dt;
+    if (p.z < -80) p.z += MAX_VIEW_Z;
+  });
+
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    const isTrumpUltAll = active && active.name === "Trump" && ultActive;
+    if (!isTrumpUltAll) spawnObstaclePattern();
+    spawnTimer = isBoss
+      ? Math.max(0.32, 1.6 * Math.pow(0.95, runTime / 5))
+      : Math.max(0.85, 1.65 - runTime * 0.01);
+  }
+  coinSpawnTimer -= dt;
+  if (coinSpawnTimer <= 0) {
+    spawnCoinLine();
+    coinSpawnTimer = 2.0 + Math.random() * 1.1;
+  }
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    const moveMult = (o.type === "bus" || o.type === "fake_bus" || o.type === "car") ? 1.2 : 1.0;
+    o.z -= effectiveSpeed * dt * moveMult;
+
+    if (o.z < PLAYER_Z + 42 && o.z + o.depth > PLAYER_Z - 32 && player.invulnTimer <= 0 && boostTimer <= 0) {
+      const laneRange = o.type === "black_hole" ? 0.92 : 0.44;
+      if (Math.abs(player.visualLane - o.lane) < laneRange) {
+        if (o.type === "fake_bus") {
+          const pt = project3D((o.lane - 1) * LANE_WIDTH, 70, o.z);
+          spawnParticles(pt.x, pt.y, "#38bdf8", 16);
+          SoundFX.coin();
+          obstacles.splice(i, 1);
+          continue;
+        }
+        let hit = false;
+        if (o.type === "bus") hit = player.y < 145;
+        else if (o.type === "car") hit = player.y < 90;
+        else if (o.type === "barrier") hit = player.y < 42;
+        else if (o.type === "gantry") hit = !player.isSliding && player.y < 120;
+        else if (o.type === "black_hole") hit = true;
+        if (hit) { stumbleTimer = 2.5; triggerCaughtOrMiniEvent(); return; }
+      }
+    }
+    if (o.z + o.depth < -160) obstacles.splice(i, 1);
+  }
+
+  for (let i = coinItems.length - 1; i >= 0; i--) {
+    const c = coinItems[i];
+    c.z -= effectiveSpeed * dt;
+    if (magnetTimer > 0 && c.z < PLAYER_Z + 420 && c.z > PLAYER_Z - 60) {
+      c.lane += (player.visualLane - c.lane) * Math.min(1, dt * 11);
+    }
+
+    const insideObstacle = obstacles.some((o) => {
+      return Math.abs(o.lane - c.lane) < 0.55 && c.z > o.z - 25 && c.z < o.z + o.depth + 25;
+    });
+    if (insideObstacle && magnetTimer <= 0) {
+      coinItems.splice(i, 1);
+      continue;
+    }
+
+    if (!c.collected && Math.abs(c.z - PLAYER_Z) < 65 && Math.abs(player.visualLane - c.lane) < 0.58) {
+      c.collected = true; coins++; score += 25; SoundFX.coin();
+      const pt = project3D((c.lane - 1) * LANE_WIDTH, c.y, c.z);
+      spawnParticles(pt.x, pt.y, "#facc15", 7);
+    }
+    if (c.collected || c.z < -80) coinItems.splice(i, 1);
+  }
+
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const pw = powerups[i];
+    pw.z -= effectiveSpeed * dt;
+    if (Math.abs(pw.z - PLAYER_Z) < 68 && Math.abs(player.visualLane - pw.lane) < 0.58) {
+      SoundFX.powerup();
+      if (pw.type === "magnet") magnetTimer = 8.0;
+      if (pw.type === "boost") boostTimer = 5.0;
+      const pt = project3D((pw.lane - 1) * LANE_WIDTH, 55, pw.z);
+      spawnParticles(pt.x, pt.y, pw.type === "magnet" ? "#f472b6" : "#22d3ee", 12);
+      powerups.splice(i, 1);
+      continue;
+    }
+    if (pw.z < -80) powerups.splice(i, 1);
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 420 * dt; pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = vacuumCoins.length - 1; i >= 0; i--) {
+    vacuumCoins[i].t += dt;
+    if (vacuumCoins[i].t >= vacuumCoins[i].dur) vacuumCoins.splice(i, 1);
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 52 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  updateHUD();
+}
