@@ -8,6 +8,7 @@
 .hud-inner {
   max-width: 1040px;
   margin: 0 auto;
+  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -320,13 +321,25 @@
 }
 
 @media (max-width: 480px) {
-  #hudOverlay { padding: 8px 8px; }
-  .hud-inner { gap: 6px; }
-  .hud-left { max-width: 190px; }
+  #hudOverlay {
+    padding:
+      calc(8px + env(safe-area-inset-top))
+      calc(8px + env(safe-area-inset-right))
+      8px
+      calc(8px + env(safe-area-inset-left));
+  }
+  .hud-inner {
+    gap: 6px;
+    width: 100%;
+  }
+  .hud-left {
+    width: min(190px, calc(100vw - 112px));
+    max-width: min(190px, calc(100vw - 112px));
+  }
   .hud-right {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 0;
+    right: 0;
     width: 82px;
     gap: 6px;
   }
@@ -345,10 +358,15 @@
   .pill { padding: 6px 9px; }
   .pill-score { font-size: 19px; }
   .pill-speed { font-size: 11px; }
-  .badge-row { max-width: 190px; flex-wrap: nowrap; overflow: hidden; }
+  .badge-row {
+    width: 100%;
+    max-width: 190px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
   .ability-badge {
-    width: 148px;
-    min-width: 148px;
+    width: 100%;
+    min-width: 0;
     max-width: 148px;
   }
   #abilityAlertBanner {
@@ -358,8 +376,9 @@
     font-size: 12px;
   }
   #ultBarWrap {
-    width: 170px;
-    max-width: calc(100vw - 16px);
+    width: 100%;
+    min-width: 0;
+    max-width: 170px;
   }
   .bill-update-overlay {
     top: 88px;
@@ -367,4 +386,26 @@
   }
   .bill-update-dialog { padding-inline: 10px; }
   .bill-update-message { font-size: 11px; }
+}
+
+@media (max-width: 360px) {
+  .hud-left {
+    width: calc(100vw - 108px);
+    max-width: calc(100vw - 108px);
+  }
+  .hud-right { width: 78px; gap: 4px; }
+  #muteBtn,
+  #pauseBtn {
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+  }
+  .ability-badge { max-width: 100%; }
+  #ultBarWrap { max-width: 100%; }
+  #ultIcon { flex-basis: 14px; width: 14px; }
+  #ultPct { flex-basis: 28px; width: 28px; }
+  .progress-track {
+    width: 100%;
+    min-width: 0;
+  }
 }
