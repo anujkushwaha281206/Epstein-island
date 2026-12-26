@@ -323,6 +323,25 @@
   #hudOverlay { padding: 8px 8px; }
   .hud-inner { gap: 6px; }
   .hud-left { max-width: 190px; }
+  .hud-right {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 82px;
+    gap: 6px;
+  }
+  #hudChaserPill { display: none; }
+  #muteBtn,
+  #pauseBtn {
+    width: 38px;
+    min-width: 38px;
+    max-width: 38px;
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    padding: 0;
+    border-radius: 12px;
+  }
   .pill { padding: 6px 9px; }
   .pill-score { font-size: 19px; }
   .pill-speed { font-size: 11px; }
