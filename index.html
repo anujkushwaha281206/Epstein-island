@@ -65,9 +65,9 @@
           </div>
           <div id="powerupBadges" class="badge-row"></div>
         </div>
-        <div id="ultBarWrap" class="hidden" style="display:flex;align-items:center;gap:6px;background:rgba(15,23,42,0.82);border:1px solid rgba(192,132,252,0.5);border-radius:999px;padding:3px 9px;max-width:170px;">
-          <span id="ultIcon" style="font-size:11px;">🌌</span>
-          <div style="flex:1;height:6px;background:#1e293b;border-radius:999px;overflow:hidden;">
+        <div id="ultBarWrap" class="hidden">
+          <span id="ultIcon">🌌</span>
+          <div id="ultBarTrack">
             <div id="ultBarFill" style="width:0%;height:100%;background:linear-gradient(90deg,#9333ea,#c084fc,#fde047);transition:width 0.15s linear;"></div>
           </div>
           <span id="ultPct" style="font-size:9px;font-weight:800;color:#e9d5ff;min-width:24px;text-align:right;">0%</span>
@@ -93,7 +93,7 @@
     &#9881; Dev [H]
   </button>
 
-  <div id="abilityAlertBanner" class="hidden" style="position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:25;pointer-events:none;display:flex;align-items:center;gap:8px;padding:7px 18px;border-radius:999px;background:rgba(15,23,42,0.88);border:2px solid #38bdf8;box-shadow:0 8px 24px rgba(0,0,0,0.45);font-weight:800;font-size:15px;letter-spacing:0.6px;color:#fff;">
+  <div id="abilityAlertBanner" class="ability-alert-banner hidden">
     <span id="abilityAlertIcon" style="font-size:20px;">🚀</span>
     <span id="abilityAlertText">TURBO!</span>
   </div>

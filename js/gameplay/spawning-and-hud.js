@@ -162,7 +162,7 @@ function updateHUD() {
         alertBanner.style.borderColor = "#38bdf8";
       }
     }
-    html += `<span class="badge" style="background:${color};color:#020617;">${label}</span>`;
+    html += `<span class="badge ability-badge" style="background:${color};color:#020617;" title="${label.replace(/"/g, "&quot;")}">${label}</span>`;
   }
   if (alertBanner) alertBanner.classList.toggle("hidden", !showCenterAlert);
 
@@ -200,6 +200,9 @@ function updateHUD() {
   } else if (ultWrap) {
     ultWrap.classList.add("hidden");
   }
-  powerupBadges.innerHTML = html;
+  if (powerupBadges.dataset.renderedHtml !== html) {
+    powerupBadges.innerHTML = html;
+    powerupBadges.dataset.renderedHtml = html;
+  }
   updateDebugTelemetry();
 }

@@ -161,11 +161,15 @@ function syncBillEffectOverlays() {
     if (billEffects.updateJitterTimer <= 0) updateDialog.classList.remove("bill-update-jitter");
   }
   if (updateMessage) {
-    updateMessage.textContent = billEffects.updateDoneTimer > 0
+    const message = billEffects.updateDoneTimer > 0
       ? "100% - DONE!"
       : `Updating Highway... ${Math.floor(billEffects.updateProgress)}%`;
+    if (updateMessage.textContent !== message) updateMessage.textContent = message;
   }
-  if (updateProgress) updateProgress.style.width = `${billEffects.updateProgress}%`;
+  if (updateProgress) {
+    const progressWidth = `${billEffects.updateProgress}%`;
+    if (updateProgress.style.width !== progressWidth) updateProgress.style.width = progressWidth;
+  }
   if (updateNote) {
     updateNote.textContent = billEffects.updateFreezeTimer > 0
       ? "Don't turn off your legs..."
