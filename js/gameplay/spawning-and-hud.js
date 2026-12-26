@@ -113,18 +113,14 @@ function updateHUD() {
   hudCoins.textContent = coins.toLocaleString();
 
   let html = "";
-  let mobileHtml = "";
   if (magnetTimer > 0) {
-    html += `<span class="badge badge-pink">Magnet ${Math.ceil(magnetTimer)}s</span>`;
-    mobileHtml += `<span class="badge badge-pink" title="Magnet ${Math.ceil(magnetTimer)}s"><b>M</b>&nbsp;${Math.ceil(magnetTimer)}s</span>`;
+    html += `<span class="badge badge-pink" title="Magnet ${Math.ceil(magnetTimer)}s"><b>M</b>&nbsp;${Math.ceil(magnetTimer)}s</span>`;
   }
   if (boostTimer > 0) {
-    html += `<span class="badge badge-cyan">Boost ${Math.ceil(boostTimer)}s</span>`;
-    mobileHtml += `<span class="badge badge-cyan" title="Boost ${Math.ceil(boostTimer)}s"><b>B</b>&nbsp;${Math.ceil(boostTimer)}s</span>`;
+    html += `<span class="badge badge-cyan" title="Boost ${Math.ceil(boostTimer)}s"><b>B</b>&nbsp;${Math.ceil(boostTimer)}s</span>`;
   }
   if (billEffects.trafficAmbushRemaining > 0) {
     html += `<span class="badge" style="background:#dc2626;color:#fff;">🚗 AMBUSH ${Math.ceil(billEffects.trafficAmbushRemaining)}s</span>`;
-    mobileHtml += `<span class="badge" style="background:#dc2626;color:#fff;" title="Traffic ambush ${Math.ceil(billEffects.trafficAmbushRemaining)}s"><b>A</b>&nbsp;${Math.ceil(billEffects.trafficAmbushRemaining)}s</span>`;
   }
   if (execOrderTimer > 0) {
     const orderLabels = {
@@ -138,22 +134,10 @@ function updateHUD() {
       taxed_lane: "TAX LANE"
     };
     const label = orderLabels[execOrderType] || "EXEC ORDER";
-    const shortLabels = {
-      no_jump: "NJ",
-      no_slide: "NS",
-      no_left: "NL",
-      no_right: "NR",
-      speed_boost: "SB",
-      slow_down: "SD",
-      reverse_controls: "REV",
-      taxed_lane: "TAX"
-    };
     html += `<span class="badge" style="background:#f97316;color:#fff;">${label} ${Math.ceil(execOrderTimer)}s</span>`;
-    mobileHtml += `<span class="badge" style="background:#f97316;color:#fff;" title="${label} ${Math.ceil(execOrderTimer)}s"><b>${shortLabels[execOrderType] || "!"}</b>&nbsp;${Math.ceil(execOrderTimer)}s</span>`;
   }
   if (redCarpetTimer > 0) {
     html += `<span class="badge" style="background:#dc2626;color:#fef08a;">📸 PAPARAZZI ${Math.ceil(redCarpetTimer)}s</span>`;
-    mobileHtml += `<span class="badge" style="background:#dc2626;color:#fef08a;" title="Paparazzi ${Math.ceil(redCarpetTimer)}s"><b>P</b>&nbsp;${Math.ceil(redCarpetTimer)}s</span>`;
   }
 
   const active = getActiveChaser();
@@ -186,10 +170,20 @@ function updateHUD() {
       }
     }
     html = `<span class="badge ability-badge" style="background:${color};color:#020617;" title="${label.replace(/"/g, "&quot;")}">${label}</span>${html}`;
-    const mobileAbilityText = (castState.type || turboState !== "idle")
-      ? "!"
-      : (Number.isFinite(abilityCooldown) ? `${Math.max(0, Math.ceil(abilityCooldown))}s` : "!");
-    mobileHtml = `<span class="badge ability-badge" style="background:${color};color:#020617;" title="${label.replace(/"/g, "&quot;")}"><b>${icon}</b>&nbsp;${mobileAbilityText}</span>${mobileHtml}`;
+    const mobileAbilityWrap = document.getElementById("mobileAbilityWrap");
+    const mobileAbilityIcon = document.getElementById("mobileAbilityIcon");
+    const mobileAbilityText = document.getElementById("mobileAbilityText");
+    if (mobileAbilityWrap && mobileAbilityIcon && mobileAbilityText) {
+      mobileAbilityIcon.textContent = icon;
+      mobileAbilityText.textContent = (castState.type || turboState !== "idle")
+        ? `${nextAbility.badgeLabel}!`
+        : `${nextAbility.badgeLabel} ${Math.max(0, Math.ceil(abilityCooldown))}s`;
+      mobileAbilityWrap.style.borderColor = color;
+      mobileAbilityWrap.classList.remove("hidden");
+    }
+  } else {
+    const mobileAbilityWrap = document.getElementById("mobileAbilityWrap");
+    if (mobileAbilityWrap) mobileAbilityWrap.classList.add("hidden");
   }
   if (alertBanner) alertBanner.classList.toggle("hidden", !showCenterAlert);
 
@@ -230,14 +224,6 @@ function updateHUD() {
   if (powerupBadges.dataset.renderedHtml !== html) {
     powerupBadges.innerHTML = html;
     powerupBadges.dataset.renderedHtml = html;
-  }
-  const mobileStatusStrip = document.getElementById("mobileStatusStrip");
-  if (mobileStatusStrip) {
-    if (mobileStatusStrip.dataset.renderedHtml !== mobileHtml) {
-      mobileStatusStrip.innerHTML = mobileHtml;
-      mobileStatusStrip.dataset.renderedHtml = mobileHtml;
-    }
-    mobileStatusStrip.classList.toggle("hidden", mobileHtml.length === 0);
   }
   updateDebugTelemetry();
 }

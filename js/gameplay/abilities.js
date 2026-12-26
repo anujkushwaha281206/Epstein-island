@@ -9,8 +9,12 @@ function pickNextAbility() {
     nextAbility = null;
     return;
   }
-  const idx = Math.floor(Math.random() * active.abilities.length);
-  nextAbility = active.abilities[idx];
+  const previousId = pickNextAbility.lastAbilityId || null;
+  const choices = active.abilities.filter((ability) => ability && ability.id !== previousId);
+  const pool = choices.length > 0 ? choices : active.abilities;
+  const idx = Math.floor(Math.random() * pool.length);
+  nextAbility = pool[idx];
+  pickNextAbility.lastAbilityId = nextAbility && nextAbility.id ? nextAbility.id : null;
   const isBoss = active.name === "Hawking" || active.name === "Trump";
   const cdScale = isBoss ? Math.max(0.32, Math.pow(0.96, runTime / 8)) : 1.0;
   const minC = (nextAbility.cooldownMin || 10) * cdScale;

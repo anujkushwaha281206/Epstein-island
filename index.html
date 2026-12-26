@@ -53,17 +53,14 @@
   <div id="hudOverlay" class="hidden">
     <div class="hud-inner">
       <div class="hud-left">
-        <div class="pill">
+        <div id="hudScoreSpeedPill" class="pill">
           <div id="hudScore" class="font-game pill-score">0</div>
           <div class="pill-div"></div>
           <div id="hudSpeed" class="pill-speed">40 km/h</div>
         </div>
-        <div class="badge-row">
-          <div class="pill" style="padding: 4px 10px; border-radius: 999px;">
-            <span class="coin-dot"></span>
-            <span id="hudCoins" class="pill-coins">0</span>
-          </div>
-          <div id="powerupBadges" class="badge-row"></div>
+        <div id="mobileAbilityWrap" class="mobile-ability-wrap hidden">
+          <span id="mobileAbilityIcon">⚡</span>
+          <span id="mobileAbilityText">Ability</span>
         </div>
         <div id="ultBarWrap" class="hidden">
           <span id="ultIcon">🌌</span>
@@ -72,9 +69,14 @@
           </div>
           <span id="ultPct">0%</span>
         </div>
+        <div id="mobileCoinPill" class="badge-row">
+          <div class="pill" style="padding: 4px 10px; border-radius: 999px;">
+            <span class="coin-dot"></span>
+            <span id="hudCoins" class="pill-coins">0</span>
+          </div>
+        </div>
+        <div id="powerupBadges" class="badge-row"></div>
       </div>
-
-      <div id="mobileStatusStrip" class="mobile-status-strip" aria-live="polite"></div>
 
       <div class="hud-right">
         <div id="hudChaserPill" class="pill" style="padding: 6px 12px; border-radius: 14px;" title="Current Chaser">
