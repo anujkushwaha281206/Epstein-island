@@ -13,11 +13,11 @@ window.OFFICERS = window.OFFICERS || [];
     { id: "reboot-loop", label: "Windows 95 Reboot Loop" }
   ];
 
-  function drawBillFigure(ctx, x, feetY, scale, entry, runPhase, pose) {
+  function drawBillFigure(ctx, x, feetY, scale, entry, runPhase, pose, actionProgress) {
     const phase = runPhase || 0;
     const stride = Math.sin(phase * 1.15) * 8;
     const announce = pose === "announce";
-    const frontLaptop = pose === "update" || pose === "corruption" || pose === "traffic";
+    const frontLaptop = pose === "update" || pose === "corruption" || pose === "traffic" || pose === "skyWait";
     const laptopLift = pose !== "run" ? Math.sin(phase * 5) * 2.5 : Math.sin(phase * 1.8) * 1.5;
     const keyTap = Math.sin(phase * 18) * 1.5;
 
@@ -108,6 +108,35 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.arc(-37, -97 + Math.sin(phase * 4) * 3, 5, 0, Math.PI * 2);
       ctx.arc(38, -98 - Math.sin(phase * 4) * 3, 5, 0, Math.PI * 2);
       ctx.fill();
+    } else if (pose === "skyThrow") {
+      const throwReach = Math.sin(Math.max(0, Math.min(1, actionProgress || 0)) * Math.PI);
+      ctx.strokeStyle = "#166534";
+      ctx.moveTo(-16, -70);
+      ctx.lineTo(-24, -61);
+      ctx.lineTo(-16, -54);
+      ctx.stroke();
+      ctx.strokeStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.moveTo(16, -70);
+      ctx.lineTo(27, -81 - throwReach * 10);
+      ctx.lineTo(42 + throwReach * 9, -84 - throwReach * 17);
+      ctx.stroke();
+      ctx.fillStyle = "#67e8f9";
+      ctx.shadowColor = "#67e8f9";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(42 + throwReach * 9, -84 - throwReach * 17, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (pose === "skyKeyboard") {
+      ctx.strokeStyle = "#166534";
+      ctx.moveTo(-16, -70);
+      ctx.lineTo(-24, -59);
+      ctx.lineTo(-19, -53);
+      ctx.moveTo(16, -70);
+      ctx.lineTo(24, -59);
+      ctx.lineTo(19, -53);
+      ctx.stroke();
     } else {
       ctx.strokeStyle = "#f8fafc";
       ctx.moveTo(-16, -70);
@@ -134,7 +163,11 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.fillStyle = "#e0f2fe";
       ctx.font = "bold 6px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(pose === "corruption" ? "BAD PATCH" : pose === "traffic" ? "RADAR" : "UPDATE", 0, -14);
+      ctx.fillText(
+        pose === "corruption" ? "BAD PATCH" : pose === "traffic" ? "RADAR" : pose === "skyWait" ? "STANDBY" : "UPDATE",
+        0,
+        -14
+      );
       ctx.fillStyle = pose === "corruption" ? "#f0abfc" : pose === "traffic" ? "#fca5a5" : "#7dd3fc";
       ctx.fillRect(-10, -9, 20, 1.5);
       ctx.fillStyle = "#cbd5e1";
@@ -147,6 +180,23 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.fill();
       ctx.fillStyle = "#64748b";
       ctx.fillRect(-4 + keyTap, 1.5, 8, 1);
+      ctx.restore();
+    } else if (pose === "skyKeyboard") {
+      ctx.save();
+      ctx.translate(0, -57 + Math.sin(phase * 3) * 1.5);
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-27, -9, 54, 18, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#cbd5e1";
+      for (let row = 0; row < 2; row++) {
+        for (let key = 0; key < 7; key++) {
+          ctx.fillRect(-21 + key * 7, -5 + row * 6, 4, 3);
+        }
+      }
       ctx.restore();
     } else {
       ctx.save();
@@ -197,11 +247,14 @@ window.OFFICERS = window.OFFICERS || [];
 
     const portrait = entry && entry.img;
     if (portrait && portrait.complete && portrait.naturalWidth > 0) {
+      const cropSize = Math.min(portrait.naturalWidth, portrait.naturalHeight);
+      const sourceX = (portrait.naturalWidth - cropSize) * 0.5;
+      const sourceY = Math.max(0, (portrait.naturalHeight - cropSize) * 0.15);
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(0, -99, 17, 19, 0, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(portrait, 250, 0, 310, 365, -17, -118, 34, 38);
+      ctx.drawImage(portrait, sourceX, sourceY, cropSize, cropSize, -17, -118, 34, 38);
       ctx.restore();
     } else {
       ctx.fillStyle = "#f1c7a4";
@@ -322,6 +375,103 @@ window.OFFICERS = window.OFFICERS || [];
     }
 
     ctx.restore();
+  }
+
+  function renderBillUltimateSky(ctx, entry, state) {
+    const effects = state.effects || {};
+    const scale = Math.max(0.56, Math.min(0.86, state.width / 1100));
+    const feetY = state.horizonY * 0.94;
+    const throwProgress = effects.ultimateThrowRemaining > 0
+      ? 1 - effects.ultimateThrowRemaining / 0.62
+      : 0;
+    const drawActor = (x, pose, label, factor, progress) => {
+      const actorScale = scale * factor;
+      ctx.save();
+      drawBillFigure(ctx, x, feetY, actorScale, entry, state.runTime, pose, progress);
+      const labelY = feetY - 132 * actorScale;
+      const labelWidth = Math.max(64, label.length * 6.5 * actorScale);
+      ctx.fillStyle = "rgba(2, 6, 23, 0.86)";
+      ctx.strokeStyle = "#67e8f9";
+      ctx.lineWidth = Math.max(1, actorScale);
+      ctx.beginPath();
+      ctx.roundRect(x - labelWidth / 2, labelY - 7 * actorScale, labelWidth, 14 * actorScale, 4 * actorScale);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ecfeff";
+      ctx.font = `900 ${Math.max(7, 9 * actorScale)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, x, labelY);
+      ctx.restore();
+    };
+    const drawFallingMarks = (x, kind, color, actorScale) => {
+      const startY = feetY - 97 * actorScale;
+      const endY = state.horizonY * 0.97;
+      for (let index = 0; index < 4; index++) {
+        const progress = (state.runTime * 0.68 + index * 0.24) % 1;
+        const y = startY + (endY - startY) * progress;
+        const markX = x + Math.sin(state.runTime * 4 + index) * 18 * actorScale;
+        ctx.save();
+        ctx.globalAlpha = (1 - progress) * 0.9;
+        if (kind === "keys") {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.96)";
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(1, actorScale);
+          ctx.beginPath();
+          ctx.roundRect(markX - 10 * actorScale, y - 5 * actorScale, 20 * actorScale, 11 * actorScale, 2 * actorScale);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = `900 ${Math.max(5, 6 * actorScale)}px monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(["CTRL", "ALT", "DEL"][index % 3], markX, y);
+        } else if (kind === "blocks") {
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 7 * actorScale;
+          ctx.fillRect(markX - 5 * actorScale, y - 5 * actorScale, 10 * actorScale, 10 * actorScale);
+          ctx.shadowBlur = 0;
+        } else {
+          ctx.fillStyle = color;
+          ctx.font = `900 ${Math.max(8, 12 * actorScale)}px monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(index % 2 ? "0" : "1", markX, y);
+        }
+        ctx.restore();
+      }
+    };
+
+    if (effects.ultimateKeyboardPhaseStarted) {
+      const bitX = state.width * 0.31;
+      const keyX = state.width * 0.69;
+      const cloneScale = 0.8;
+      const cloneProgress = (Math.sin(state.runTime * 3.2) + 1) * 0.5;
+      drawActor(bitX, "skyThrow", "BIT STREAM", cloneScale, cloneProgress);
+      drawActor(keyX, "skyKeyboard", "KEYBOARD DROP", cloneScale, 0);
+      drawFallingMarks(bitX + 30 * scale * cloneScale, "bits", "#86efac", scale * cloneScale);
+      drawFallingMarks(keyX, "keys", "#7dd3fc", scale * cloneScale);
+      return;
+    }
+
+    const intermission = state.ultTimer >= 18.5 && state.ultTimer < 20;
+    const throwing = !intermission && effects.ultimateThrowRemaining > 0;
+    const waitingOnKeys = intermission;
+    const label = waitingOnKeys
+      ? "PREPARING KEYBOARD"
+      : state.ultStage === 1
+        ? throwing ? "END TASK DROP" : "PROCESSING..."
+        : state.ultStage === 2
+          ? throwing ? "BINARY DROP" : "BIT STREAM READY"
+          : throwing ? "SYSTEM ALERT DROP" : "BILL GATES ONLINE";
+    const pose = throwing ? "skyThrow" : "skyWait";
+    const actorX = state.width * 0.5;
+    drawActor(actorX, pose, label, 1, throwProgress);
+    if (throwing) {
+      const markKind = state.ultStage === 2 ? "bits" : "blocks";
+      drawFallingMarks(actorX + 40 * scale, markKind, state.ultStage === 1 ? "#fb7185" : "#7dd3fc", scale);
+    }
   }
 
   function renderBillChaser(ctx, scale, entry, state) {
@@ -788,6 +938,7 @@ window.OFFICERS = window.OFFICERS || [];
       };
     },
     renderChaser: renderBillChaser,
+    renderUltimateSky: renderBillUltimateSky,
     cutsceneVariants,
     startCutscene: startBillCutscene,
     stopCutscene: stopBillCutscene

@@ -151,6 +151,7 @@ const billEffects = {
   trafficAmbushSpawnTimer: 0,
   trafficAmbushWaveCount: 0,
   ultimateIntroRemaining: 0,
+  ultimateThrowRemaining: 0,
   ultimateSpawnTimer: 0,
   ultimatePatternIndex: 0,
   ultimateKeyboardPhaseStarted: false,
@@ -178,6 +179,7 @@ function resetBillEffects() {
   billEffects.trafficAmbushSpawnTimer = 0;
   billEffects.trafficAmbushWaveCount = 0;
   billEffects.ultimateIntroRemaining = 0;
+  billEffects.ultimateThrowRemaining = 0;
   billEffects.ultimateSpawnTimer = 0;
   billEffects.ultimatePatternIndex = 0;
   billEffects.ultimateKeyboardPhaseStarted = false;
@@ -232,6 +234,7 @@ function startOfficerUltimateNow() {
     screenShakeTimer = 0.65;
     if (active.name === "Bill Gates") {
       billEffects.ultimateIntroRemaining = 2.8;
+      billEffects.ultimateThrowRemaining = 0;
       billEffects.ultimateSpawnTimer = 0.45;
       billEffects.ultimatePatternIndex = 0;
       billEffects.ultimateKeyboardPhaseStarted = false;

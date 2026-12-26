@@ -340,6 +340,7 @@ function spawnBillTrafficAmbushWave() {
 function spawnBillUltimatePattern(style) {
   const lanes = [0, 1, 2];
   const startZ = MAX_VIEW_Z - 460;
+  billEffects.ultimateThrowRemaining = 0.62;
   if (style === "end_task") {
     const lane = lanes[Math.floor(Math.random() * lanes.length)];
     obstacles.push({
@@ -454,6 +455,7 @@ function update(dt) {
         ultTimeScale = 1.0;
         ultBlastLane = -1;
         billEffects.ultimateIntroRemaining = Math.max(0, billEffects.ultimateIntroRemaining - dt);
+        billEffects.ultimateThrowRemaining = Math.max(0, billEffects.ultimateThrowRemaining - dt);
 
         if (ultTimer < 8) {
           ultStage = 0;
@@ -476,7 +478,7 @@ function update(dt) {
             billEffects.ultimatePatternIndex++;
             billEffects.ultimateSpawnTimer = 1.55;
           }
-        } else if (ultTimer < Math.min(20, ultimateDuration)) {
+        } else if (ultTimer < 18.5) {
           if (ultStage < 2) {
             ultStage = 2;
             billEffects.ultimateSpawnTimer = 0.25;
@@ -489,10 +491,12 @@ function update(dt) {
             billEffects.ultimatePatternIndex++;
             billEffects.ultimateSpawnTimer = 1.5;
           }
+        } else if (ultTimer < 20) {
+          ultStage = 2;
         } else if (ultTimer < ultimateDuration) {
           if (!billEffects.ultimateKeyboardPhaseStarted) {
             billEffects.ultimateKeyboardPhaseStarted = true;
-            billEffects.ultimateSpawnTimer = 0.25;
+            billEffects.ultimateSpawnTimer = 1;
             screenShakeTimer = Math.max(screenShakeTimer, 0.45);
             showToast("KEYBOARD SLAM! Dodge CTRL, ALT, and DEL!");
           }
@@ -509,6 +513,7 @@ function update(dt) {
           obstacles = obstacles.filter((obstacle) => !obstacle.billStyle);
           billEffects.ultimateSpawnTimer = 0;
           billEffects.ultimateKeyboardPhaseStarted = false;
+          billEffects.ultimateThrowRemaining = 0;
           billEffects.ultimateShockwaveRemaining = 0;
           billEffects.ultimateShockwaveLane = -1;
           score += 500;

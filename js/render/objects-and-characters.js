@@ -852,8 +852,8 @@ function drawBillScreenEffects() {
 }
 
 function drawChaser() {
-  if (ultActive && ultStage === 4) return;
   const active = getActiveChaser();
+  if (ultActive && (ultStage === 4 || (active && active.name === "Bill Gates"))) return;
   const outfit = (active && active.outfit) || { shirt: "#1e3a8a", pants: "#0f172a", belt: "#facc15" };
 
   // Dual-lane clone rendering during Trump's Tariff Vacuum cast

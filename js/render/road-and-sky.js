@@ -449,7 +449,19 @@ function drawSkyAndRoad() {
   ctx.fillRect(0, horizonY, width, height - horizonY);
 
   drawDistantCity();
-  if (isBillUlt) drawBillPixelVoidSky();
+  if (isBillUlt) {
+    drawBillPixelVoidSky();
+    if (typeof active.renderUltimateSky === "function") {
+      active.renderUltimateSky(ctx, active, {
+        width,
+        horizonY,
+        runTime,
+        ultTimer,
+        ultStage,
+        effects: billEffects
+      });
+    }
+  }
   drawRoadSurface(isTrumpUlt, isBillUlt);
 
   const drawLaneHighlight = (laneIdx, color) => {

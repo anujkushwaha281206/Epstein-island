@@ -81,6 +81,7 @@ const chaserRegistry = CHASER_IMAGES.map((entry, idx) => ({
   caughtMessage: typeof entry.caughtMessage === "function" ? entry.caughtMessage : null,
   jokeBanner: entry.jokeBanner || null,
   renderChaser: typeof entry.renderChaser === "function" ? entry.renderChaser : null,
+  renderUltimateSky: typeof entry.renderUltimateSky === "function" ? entry.renderUltimateSky : null,
   renderUltBarrage: typeof entry.renderUltBarrage === "function" ? entry.renderUltBarrage : null,
   startCutscene: typeof entry.startCutscene === "function" ? entry.startCutscene : null,
   stopCutscene: typeof entry.stopCutscene === "function" ? entry.stopCutscene : null,
