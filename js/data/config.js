@@ -72,7 +72,7 @@ const chaserRegistry = CHASER_IMAGES.map((entry, idx) => ({
   type: entry.type,
   outfit: entry.outfit ? { ...entry.outfit } : { shirt: "#1e3a8a", pants: "#0f172a", belt: "#facc15" },
   voice: entry.voice || null,
-  abilities: Array.isArray(entry.abilities) ? entry.abilities.slice(0, 4) : [],
+  abilities: Array.isArray(entry.abilities) ? entry.abilities.slice(0, 5) : [],
   ultimate: entry.ultimate || null,
   cutsceneVariants: Array.isArray(entry.cutsceneVariants)
     ? entry.cutsceneVariants.filter((variant) => variant && typeof variant.id === "string" && typeof variant.label === "string")

@@ -17,7 +17,7 @@ window.OFFICERS = window.OFFICERS || [];
     const phase = runPhase || 0;
     const stride = Math.sin(phase * 1.15) * 8;
     const announce = pose === "announce";
-    const frontLaptop = pose === "update" || pose === "corruption" || pose === "traffic" || pose === "skyWait";
+    const frontLaptop = pose === "update" || pose === "corruption" || pose === "traffic" || pose === "skyWait" || pose === "skyKeyboard";
     const laptopLift = pose !== "run" ? Math.sin(phase * 5) * 2.5 : Math.sin(phase * 1.8) * 1.5;
     const keyTap = Math.sin(phase * 18) * 1.5;
 
@@ -128,15 +128,6 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.arc(42 + throwReach * 9, -84 - throwReach * 17, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
-    } else if (pose === "skyKeyboard") {
-      ctx.strokeStyle = "#166534";
-      ctx.moveTo(-16, -70);
-      ctx.lineTo(-24, -59);
-      ctx.lineTo(-19, -53);
-      ctx.moveTo(16, -70);
-      ctx.lineTo(24, -59);
-      ctx.lineTo(19, -53);
-      ctx.stroke();
     } else {
       ctx.strokeStyle = "#f8fafc";
       ctx.moveTo(-16, -70);
@@ -164,7 +155,7 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.font = "bold 6px monospace";
       ctx.textAlign = "center";
       ctx.fillText(
-        pose === "corruption" ? "BAD PATCH" : pose === "traffic" ? "RADAR" : pose === "skyWait" ? "STANDBY" : "UPDATE",
+        pose === "corruption" ? "BAD PATCH" : pose === "traffic" ? "RADAR" : pose === "skyKeyboard" ? "KEYS" : pose === "skyWait" ? "STANDBY" : "UPDATE",
         0,
         -14
       );
@@ -180,23 +171,6 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.fill();
       ctx.fillStyle = "#64748b";
       ctx.fillRect(-4 + keyTap, 1.5, 8, 1);
-      ctx.restore();
-    } else if (pose === "skyKeyboard") {
-      ctx.save();
-      ctx.translate(0, -57 + Math.sin(phase * 3) * 1.5);
-      ctx.fillStyle = "#0f172a";
-      ctx.strokeStyle = "#7dd3fc";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-27, -9, 54, 18, 3);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#cbd5e1";
-      for (let row = 0; row < 2; row++) {
-        for (let key = 0; key < 7; key++) {
-          ctx.fillRect(-21 + key * 7, -5 + row * 6, 4, 3);
-        }
-      }
       ctx.restore();
     } else {
       ctx.save();
@@ -377,17 +351,125 @@ window.OFFICERS = window.OFFICERS || [];
     ctx.restore();
   }
 
+  function drawFallingMarks(ctx, progressTime, x, startY, endY, kind, color, actorScale, targetX = x, progressRate = 0.72) {
+    for (let index = 0; index < 4; index++) {
+      const progress = (progressTime * progressRate + index * 0.25) % 1;
+      const ease = progress * progress;
+      const y = startY + (endY - startY) * ease;
+      const drift = Math.sin(progressTime * 5 + index * 1.7) * (18 + progress * 16) * actorScale;
+      const markX = x + (targetX - x) * ease + drift;
+      const spin = Math.sin(progressTime * 7 + index * 2.1) * 0.35;
+
+      ctx.save();
+      ctx.translate(markX, y);
+      const perspectiveScale = 0.55 + progress * 0.8;
+      ctx.scale(perspectiveScale, perspectiveScale);
+      ctx.rotate(spin);
+      ctx.globalAlpha = Math.max(0.18, (1 - progress * 0.7) * 0.98);
+
+      if (kind === "keys") {
+        const keyWidth = 24 * actorScale;
+        const keyHeight = 15 * actorScale;
+        const depth = 4.5 * actorScale;
+        const keyLabel = ["CTRL", "ALT", "DEL"][index % 3];
+        const trail = ctx.createLinearGradient(0, -keyHeight * 2.2, 0, -keyHeight * 0.5);
+        trail.addColorStop(0, "rgba(125, 211, 252, 0)");
+        trail.addColorStop(1, "rgba(125, 211, 252, 0.55)");
+        ctx.fillStyle = trail;
+        ctx.fillRect(-keyWidth * 0.42, -keyHeight * 2.2, keyWidth * 0.84, keyHeight * 1.7);
+
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1, 1.3 * actorScale);
+        ctx.beginPath();
+        ctx.roundRect(-keyWidth * 0.5, -keyHeight * 0.5 + depth, keyWidth, keyHeight, 3 * actorScale);
+        ctx.fill();
+        ctx.stroke();
+
+        const capGradient = ctx.createLinearGradient(0, -keyHeight * 0.5, 0, keyHeight * 0.5);
+        capGradient.addColorStop(0, "#f8fafc");
+        capGradient.addColorStop(1, "#cbd5e1");
+        ctx.fillStyle = capGradient;
+        ctx.beginPath();
+        ctx.roundRect(-keyWidth * 0.44, -keyHeight * 0.5, keyWidth * 0.88, keyHeight * 0.82, 2.5 * actorScale);
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = `900 ${Math.max(5.5, 6.5 * actorScale)}px monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(keyLabel, 0, -keyHeight * 0.08);
+      } else if (kind === "blocks") {
+        const radius = 11 * actorScale;
+        const pulse = 1 + Math.sin(progressTime * 14 + index) * 0.12;
+        ctx.scale(pulse, pulse);
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14 * actorScale;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1.2, 2 * actorScale);
+        ctx.beginPath();
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(radius * 0.86, -radius * 0.45);
+        ctx.lineTo(radius * 0.78, radius * 0.45);
+        ctx.lineTo(0, radius * 1.05);
+        ctx.lineTo(-radius * 0.78, radius * 0.45);
+        ctx.lineTo(-radius * 0.86, -radius * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = color;
+        ctx.fillRect(-radius * 0.16, -radius * 0.48, radius * 0.32, radius * 0.58);
+        ctx.beginPath();
+        ctx.arc(0, radius * 0.34, radius * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+        ctx.lineWidth = Math.max(1, 1.3 * actorScale);
+        ctx.beginPath();
+        const arcStart = progressTime * 8 + index;
+        ctx.arc(0, 0, radius * 1.28, arcStart, arcStart + Math.PI * 0.7);
+        ctx.stroke();
+      } else {
+        const bitTrail = ctx.createLinearGradient(0, -18 * actorScale, 0, 2 * actorScale);
+        bitTrail.addColorStop(0, "rgba(134, 239, 172, 0)");
+        bitTrail.addColorStop(1, color);
+        ctx.strokeStyle = bitTrail;
+        ctx.lineWidth = Math.max(1, 1.6 * actorScale);
+        ctx.beginPath();
+        ctx.moveTo(0, -18 * actorScale);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8 * actorScale;
+        ctx.font = `900 ${Math.max(10, 14 * actorScale)}px monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(index % 2 ? "0" : "1", 0, 0);
+        ctx.shadowBlur = 0;
+      }
+      ctx.restore();
+    }
+  }
+
   function renderBillUltimateSky(ctx, entry, state) {
     const effects = state.effects || {};
     const scale = Math.max(0.56, Math.min(0.86, state.width / 1100));
     const feetY = state.horizonY * 0.94;
     const throwProgress = effects.ultimateThrowRemaining > 0
-      ? 1 - effects.ultimateThrowRemaining / 0.62
+      ? 1 - effects.ultimateThrowRemaining / 0.7
       : 0;
-    const drawActor = (x, pose, label, factor, progress) => {
+    const drawActor = (x, pose, label, factor, progress, upperBodyOnly = false) => {
       const actorScale = scale * factor;
       ctx.save();
+      if (upperBodyOnly) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - 58 * actorScale, feetY - 124 * actorScale, 116 * actorScale, 95 * actorScale);
+        ctx.clip();
+      }
       drawBillFigure(ctx, x, feetY, actorScale, entry, state.runTime, pose, progress);
+      if (upperBodyOnly) ctx.restore();
       const labelY = feetY - 132 * actorScale;
       const labelWidth = Math.max(64, label.length * 6.5 * actorScale);
       ctx.fillStyle = "rgba(2, 6, 23, 0.86)";
@@ -404,54 +486,35 @@ window.OFFICERS = window.OFFICERS || [];
       ctx.fillText(label, x, labelY);
       ctx.restore();
     };
-    const drawFallingMarks = (x, kind, color, actorScale) => {
-      const startY = feetY - 97 * actorScale;
-      const endY = state.horizonY * 0.97;
-      for (let index = 0; index < 4; index++) {
-        const progress = (state.runTime * 0.68 + index * 0.24) % 1;
-        const y = startY + (endY - startY) * progress;
-        const markX = x + Math.sin(state.runTime * 4 + index) * 18 * actorScale;
-        ctx.save();
-        ctx.globalAlpha = (1 - progress) * 0.9;
-        if (kind === "keys") {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.96)";
-          ctx.strokeStyle = color;
-          ctx.lineWidth = Math.max(1, actorScale);
-          ctx.beginPath();
-          ctx.roundRect(markX - 10 * actorScale, y - 5 * actorScale, 20 * actorScale, 11 * actorScale, 2 * actorScale);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = "#f8fafc";
-          ctx.font = `900 ${Math.max(5, 6 * actorScale)}px monospace`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(["CTRL", "ALT", "DEL"][index % 3], markX, y);
-        } else if (kind === "blocks") {
-          ctx.fillStyle = color;
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 7 * actorScale;
-          ctx.fillRect(markX - 5 * actorScale, y - 5 * actorScale, 10 * actorScale, 10 * actorScale);
-          ctx.shadowBlur = 0;
-        } else {
-          ctx.fillStyle = color;
-          ctx.font = `900 ${Math.max(8, 12 * actorScale)}px monospace`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(index % 2 ? "0" : "1", markX, y);
-        }
-        ctx.restore();
-      }
-    };
-
     if (effects.ultimateKeyboardPhaseStarted) {
-      const bitX = state.width * 0.31;
-      const keyX = state.width * 0.69;
+      const bitX = state.width * 0.22;
+      const keyX = state.width * 0.78;
       const cloneScale = 0.8;
-      const cloneProgress = (Math.sin(state.runTime * 3.2) + 1) * 0.5;
-      drawActor(bitX, "skyThrow", "BIT STREAM", cloneScale, cloneProgress);
-      drawActor(keyX, "skyKeyboard", "KEYBOARD DROP", cloneScale, 0);
-      drawFallingMarks(bitX + 30 * scale * cloneScale, "bits", "#86efac", scale * cloneScale);
-      drawFallingMarks(keyX, "keys", "#7dd3fc", scale * cloneScale);
+      const drops = state.drops || [];
+      const keyDrop = drops
+        .filter((drop) => drop.billStyle === "keyboard" && drop.billDropTimer > 0)
+        .sort((a, b) => b.z - a.z)[0];
+      const bitDrop = drops
+        .filter((drop) => drop.billStyle === "binary" && drop.billDropTimer > 0)
+        .sort((a, b) => b.z - a.z)[0];
+      const keyLane = keyDrop ? keyDrop.lane : effects.ultimatePatternIndex % 3;
+      const bitLane = bitDrop ? bitDrop.lane : (keyLane + 2) % 3;
+      const dropZ = MAX_VIEW_Z - 460;
+      const keyTarget = project3D((keyLane - 1) * LANE_WIDTH, 0, dropZ);
+      const bitTarget = project3D((bitLane - 1) * LANE_WIDTH, 0, dropZ);
+      const startY = Math.max(8, state.height * 0.15);
+      const throwing = effects.ultimateThrowRemaining > 0;
+      const throwProgress = throwing ? 1 - effects.ultimateThrowRemaining / 0.7 : 0;
+      drawActor(bitX, throwing ? "skyThrow" : "skyWait", "BIT STREAM", cloneScale, throwProgress, true);
+      drawActor(keyX, "skyKeyboard", "KEYBOARD DROP", cloneScale, throwProgress, true);
+      if (bitDrop) {
+        const dropProgress = 1 - bitDrop.billDropTimer / bitDrop.billDropDuration;
+        drawFallingMarks(ctx, dropProgress, bitX + 30 * scale * cloneScale, startY, bitTarget.y, "bits", "#86efac", scale * cloneScale * 1.25, bitTarget.x, 1);
+      }
+      if (keyDrop) {
+        const dropProgress = 1 - keyDrop.billDropTimer / keyDrop.billDropDuration;
+        drawFallingMarks(ctx, dropProgress, keyX, startY, keyTarget.y, "keys", "#7dd3fc", scale * cloneScale * 1.25, keyTarget.x, 1);
+      }
       return;
     }
 
@@ -461,16 +524,16 @@ window.OFFICERS = window.OFFICERS || [];
     const label = waitingOnKeys
       ? "PREPARING KEYBOARD"
       : state.ultStage === 1
-        ? throwing ? "END TASK DROP" : "PROCESSING..."
+        ? throwing ? "METEOR + FIREWALL DROP" : "INPUT LAG: 0.7s"
         : state.ultStage === 2
           ? throwing ? "BINARY DROP" : "BIT STREAM READY"
           : throwing ? "SYSTEM ALERT DROP" : "BILL GATES ONLINE";
     const pose = throwing ? "skyThrow" : "skyWait";
     const actorX = state.width * 0.5;
     drawActor(actorX, pose, label, 1, throwProgress);
-    if (throwing) {
+    if (throwing && state.ultStage !== 1) {
       const markKind = state.ultStage === 2 ? "bits" : "blocks";
-      drawFallingMarks(actorX + 40 * scale, markKind, state.ultStage === 1 ? "#fb7185" : "#7dd3fc", scale);
+      drawFallingMarks(ctx, state.runTime, actorX + 40 * scale, feetY - 97 * scale, state.horizonY * 0.97, markKind, state.ultStage === 1 ? "#fb7185" : "#7dd3fc", scale);
     }
   }
 

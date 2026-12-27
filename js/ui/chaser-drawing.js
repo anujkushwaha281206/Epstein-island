@@ -81,7 +81,6 @@ function updateAllChaserPreviews() {
   const active = getActiveChaser();
   hudChaserName.textContent = active.name;
   document.getElementById("startChaserLabel").textContent = active.name;
-  document.getElementById("pauseChaserName").textContent = active.name;
   document.getElementById("eventChaserName").textContent = active.name;
 
   [
@@ -139,7 +138,7 @@ function renderRosterList() {
     drawChaserAvatar(mini.getContext("2d"), 20, 22, 34, entry, 0);
 
     btn.addEventListener("click", () => {
-      activeChaserIndex = idx;
+      setActiveChaserIndex(idx);
       SoundFX.swap();
       syncOutfitInputs();
       updateAllChaserPreviews();

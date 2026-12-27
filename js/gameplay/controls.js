@@ -5,6 +5,13 @@
  *********************************************************************/
 function applyBillLaneInput(direction) {
   if (gameState !== STATE.PLAYING) return;
+  if (princeRoyalLockTimer > 0 && princeRoyalLockLane >= 0) {
+    const targetLane = player.lane + direction;
+    if (targetLane === princeRoyalLockLane) {
+      showToast("ROYAL DECREE: That lane is locked!");
+      return;
+    }
+  }
   if (direction < 0 && player.lane > 0) {
     player.lane--;
     SoundFX.lane();
@@ -30,7 +37,7 @@ function queueBillLaneInput(direction) {
 function queueBillTaskManagerInput(action) {
   const active = getActiveChaser();
   if (!ultActive || ultStage !== 1 || !active || active.name !== "Bill Gates") return false;
-  billEffects.pendingControls.push({ action, remaining: 1 });
+  billEffects.pendingControls.push({ action, remaining: 0.7 });
   return true;
 }
 

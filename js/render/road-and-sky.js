@@ -211,7 +211,7 @@ function drawBillBinarySky() {
   ctx.restore();
 }
 
-function drawRoadSurface(isTrumpUlt, isBillUlt) {
+function drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt) {
   const nearZ = -100;
   const farZ = MAX_VIEW_Z;
   const leftNear = project3D(-ROAD_HALF_WIDTH, 0, nearZ);
@@ -274,6 +274,10 @@ function drawRoadSurface(isTrumpUlt, isBillUlt) {
     asphalt.addColorStop(0, "#14532d");
     asphalt.addColorStop(0.4, "#052e16");
     asphalt.addColorStop(1, "#020617");
+  } else if (isPrinceUlt) {
+    asphalt.addColorStop(0, "#991b1b");
+    asphalt.addColorStop(0.38, "#7f1d1d");
+    asphalt.addColorStop(1, "#450a0a");
   } else if (ultActive) {
     asphalt.addColorStop(0, "#514260");
     asphalt.addColorStop(0.38, "#303044");
@@ -339,36 +343,39 @@ function drawRoadSurface(isTrumpUlt, isBillUlt) {
   const dashSpacing = 140;
   const dashLen = 68;
   const offset = roadScroll % dashSpacing;
-  [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5].forEach((lineX) => {
-    for (let z = MAX_VIEW_Z - offset; z > -80; z -= dashSpacing) {
-      const p1 = project3D(lineX - 5, 0, z);
-      const p2 = project3D(lineX + 5, 0, z);
-      const p3 = project3D(lineX + 5, 0, z + dashLen);
-      const p4 = project3D(lineX - 5, 0, z + dashLen);
-      ctx.fillStyle = "rgba(8, 18, 24, 0.34)";
-      ctx.beginPath();
-      ctx.moveTo(p1.x + 1, p1.y + 2);
-      ctx.lineTo(p2.x + 1, p2.y + 2);
-      ctx.lineTo(p3.x + 1, p3.y + 2);
-      ctx.lineTo(p4.x + 1, p4.y + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.lineTo(p3.x, p3.y);
-      ctx.lineTo(p4.x, p4.y);
-      ctx.closePath();
-      ctx.fill();
-    }
-  });
+  if (!(typeof princeFlashRemaining !== "undefined" && princeFlashRemaining > 0)) {
+    [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5].forEach((lineX) => {
+      for (let z = MAX_VIEW_Z - offset; z > -80; z -= dashSpacing) {
+        const p1 = project3D(lineX - 5, 0, z);
+        const p2 = project3D(lineX + 5, 0, z);
+        const p3 = project3D(lineX + 5, 0, z + dashLen);
+        const p4 = project3D(lineX - 5, 0, z + dashLen);
+        ctx.fillStyle = "rgba(8, 18, 24, 0.34)";
+        ctx.beginPath();
+        ctx.moveTo(p1.x + 1, p1.y + 2);
+        ctx.lineTo(p2.x + 1, p2.y + 2);
+        ctx.lineTo(p3.x + 1, p3.y + 2);
+        ctx.lineTo(p4.x + 1, p4.y + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "rgba(248, 250, 252, 0.94)";
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineTo(p3.x, p3.y);
+        ctx.lineTo(p4.x, p4.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+  }
 }
 
 function drawSkyAndRoad() {
   const active = getActiveChaser();
   const isTrumpUlt = ultActive && active && active.name === "Trump";
   const isBillUlt = ultActive && active && active.name === "Bill Gates";
+  const isPrinceUlt = ultActive && active && active.name === "Prince Andrew";
   const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
   if (isTrumpUlt) {
     sky.addColorStop(0, "#101a3a");
@@ -386,6 +393,10 @@ function drawSkyAndRoad() {
     sky.addColorStop(0, "#020617");
     sky.addColorStop(0.55, "#052e16");
     sky.addColorStop(1, "#166534");
+  } else if (isPrinceUlt) {
+    sky.addColorStop(0, "#172554");
+    sky.addColorStop(0.55, "#991b1b");
+    sky.addColorStop(1, "#facc15");
   } else if (ultActive) {
     sky.addColorStop(0, "#080d22");
     sky.addColorStop(0.58, "#322b63");
@@ -454,6 +465,19 @@ function drawSkyAndRoad() {
     if (typeof active.renderUltimateSky === "function") {
       active.renderUltimateSky(ctx, active, {
         width,
+        height,
+        horizonY,
+        runTime,
+        ultTimer,
+        ultStage,
+        effects: billEffects,
+        drops: obstacles.filter((obstacle) => obstacle.billStyle === "keyboard" || obstacle.billStyle === "binary")
+      });
+    }
+  } else if (isPrinceUlt) {
+    if (typeof active.renderUltimateSky === "function") {
+      active.renderUltimateSky(ctx, active, {
+        width,
         horizonY,
         runTime,
         ultTimer,
@@ -462,7 +486,7 @@ function drawSkyAndRoad() {
       });
     }
   }
-  drawRoadSurface(isTrumpUlt, isBillUlt);
+  drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt);
 
   const drawLaneHighlight = (laneIdx, color) => {
     const lx = (laneIdx - 1) * LANE_WIDTH;
@@ -786,6 +810,51 @@ function drawSkyAndRoad() {
   if (execOrderTimer > 0 && execOrderType === "taxed_lane" && execOrderLane >= 0) {
     drawLaneHighlight(execOrderLane, `rgba(239, 68, 68, ${0.24 + Math.abs(Math.sin(runTime * 12)) * 0.16})`);
   }
+  if (typeof princeRoyalLockLane !== "undefined" && princeRoyalLockLane >= 0 && princeRoyalLockTimer > 0) {
+    drawLaneHighlight(princeRoyalLockLane, `rgba(153, 27, 27, ${0.34 + Math.abs(Math.sin(runTime * 9)) * 0.2})`);
+    const lx = (princeRoyalLockLane - 1) * LANE_WIDTH;
+    for (let zOffset of [-40, 420]) {
+      const leftPost = project3D(lx - LANE_WIDTH * 0.42, 50, zOffset);
+      const rightPost = project3D(lx + LANE_WIDTH * 0.42, 50, zOffset);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(leftPost.x, leftPost.y);
+      ctx.lineTo(leftPost.x, leftPost.y - 34 * leftPost.scale);
+      ctx.moveTo(rightPost.x, rightPost.y);
+      ctx.lineTo(rightPost.x, rightPost.y - 34 * rightPost.scale);
+      ctx.stroke();
+      ctx.strokeStyle = "#991b1b";
+      ctx.lineWidth = Math.max(3, 7 * Math.min(leftPost.scale, rightPost.scale));
+      ctx.beginPath();
+      ctx.moveTo(leftPost.x, leftPost.y - 22 * leftPost.scale);
+      ctx.lineTo(rightPost.x, rightPost.y - 22 * rightPost.scale);
+      ctx.stroke();
+      ctx.fillStyle = "#991b1b";
+      ctx.beginPath();
+      ctx.arc(leftPost.x, leftPost.y - 38 * leftPost.scale, 7 * leftPost.scale, 0, Math.PI * 2);
+      ctx.arc(rightPost.x, rightPost.y - 38 * rightPost.scale, 7 * rightPost.scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (typeof princeAlibiPinLane !== "undefined" && princeAlibiPinLane >= 0 && princeAlibiPinTimer > 0) {
+    const pin = project3D((princeAlibiPinLane - 1) * LANE_WIDTH, 20, PLAYER_Z + 40);
+    const waist = project3D((player.visualLane - 1) * LANE_WIDTH, 85, PLAYER_Z);
+    ctx.save();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(waist.x, waist.y);
+    ctx.lineTo(pin.x, pin.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(pin.x, pin.y, 8 + Math.sin(runTime * 12) * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   if (!ultActive && (turboState === "charging" || turboState === "firing")) {
     const isFiring = turboState === "firing";
@@ -839,5 +908,21 @@ function drawSkyAndRoad() {
     ctx.beginPath();
     ctx.ellipse(width * 0.5, height + 10, width * 0.65, 58 + Math.sin(runTime * 10) * 6, 0, Math.PI, 0);
     ctx.stroke();
+  }
+
+  if (typeof princeFlashRemaining !== "undefined" && princeFlashRemaining > 0) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.88, princeFlashRemaining * 2.2)})`;
+    ctx.fillRect(0, 0, width, height);
+  } else if (typeof princeAfterimageRemaining !== "undefined" && princeAfterimageRemaining > 0) {
+    ctx.save();
+    const fade = Math.min(1, princeAfterimageRemaining / 3);
+    ctx.globalAlpha = fade * 0.22;
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 2;
+    const offset = (3 - princeAfterimageRemaining) * 18;
+    for (let ghost = 1; ghost <= 3; ghost++) {
+      ctx.strokeRect(width * 0.08 - offset * ghost, height * 0.12, width * 0.84, height * 0.76);
+    }
+    ctx.restore();
   }
 }

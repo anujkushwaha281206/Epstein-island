@@ -15,11 +15,34 @@ function pickNextAbility() {
   const idx = Math.floor(Math.random() * pool.length);
   nextAbility = pool[idx];
   pickNextAbility.lastAbilityId = nextAbility && nextAbility.id ? nextAbility.id : null;
-  const isBoss = active.name === "Hawking" || active.name === "Trump";
+  const isBoss = active.name === "Hawking" || active.name === "Trump" || active.name === "Prince Andrew";
   const cdScale = isBoss ? Math.max(0.32, Math.pow(0.96, runTime / 8)) : 1.0;
   const minC = (nextAbility.cooldownMin || 10) * cdScale;
   const maxC = (nextAbility.cooldownMax || 15) * cdScale;
   abilityCooldown = minC + Math.random() * Math.max(1, maxC - minC);
+}
+
+function isAbilityEffectActive() {
+  return Boolean(
+    castState.type
+    || turboState !== "idle"
+    || ultActive
+    || waitingForVoice
+    || billEffects.updateActive
+    || billEffects.updateFreezeTimer > 0
+    || billEffects.updateDoneTimer > 0
+    || billEffects.clippyActive
+    || billEffects.corruptionRemaining > 0
+    || billEffects.trafficAmbushRemaining > 0
+    || execOrderTimer > 0
+    || redCarpetTimer > 0
+    || princeRoyalLockTimer > 0
+    || princeAlibiPinTimer > 0
+    || princeFlashRemaining > 0
+    || princeAfterimageRemaining > 0
+    || vacuumCoins.length > 0
+    || obstacles.some((obstacle) => obstacle.abilityEffect)
+  );
 }
 
 function activateBillWindowsUpdate() {
@@ -121,6 +144,37 @@ function activateBillTrafficAmbush() {
 function buildAbilityContext() {
   return {
     playerLane: player.lane,
+    lockPrinceLane: (lane, duration) => {
+      princeRoyalLockLane = lane;
+      princeRoyalLockTimer = duration || 4.0;
+      showToast(`ROYAL DECREE! Lane ${lane + 1} is locked for ${Math.ceil(princeRoyalLockTimer)}s.`);
+    },
+    setPrinceAlibiPin: (lane, duration) => {
+      princeAlibiPinLane = lane;
+      princeAlibiPinTimer = duration || 2.5;
+      princeAlibiTetherActive = true;
+      showToast("ALIBI SWAP! Watch the pocket-watch pin!");
+    },
+    activatePrinceFlash: () => {
+      princeFlashRemaining = 0.4;
+      princeAfterimageRemaining = 3.0;
+      showToast("PAPARAZZI FLASH! Lane arrows briefly disappear!");
+    },
+    spawnPrinceMotorcade: (startZ = MAX_VIEW_Z - 650) => {
+      for (let lane = 0; lane < 3; lane++) {
+        obstacles.push({
+          type: "car",
+          lane,
+          z: startZ,
+          depth: 135,
+          color: "#eab308",
+          abilityEffect: true,
+          princeMotorcade: true,
+          princeMotorcadeDelay: (lane + 1) * 0.85,
+          princeMotorcadeElapsed: 0
+        });
+      }
+    },
     startBillWindowsUpdate: activateBillWindowsUpdate,
     startBillClippy: activateBillClippy,
     startBillCorruption: activateBillCorruption,
@@ -162,7 +216,8 @@ function buildAbilityContext() {
         spanLanes: h.spanLanes || 2,
         z: MAX_VIEW_Z - 420,
         depth: h.depth || 90,
-        color: h.color || "#9333ea"
+        color: h.color || "#9333ea",
+        abilityEffect: true
       });
     },
     taxPlayerIfInLane: (laneIdx, amount) => {
@@ -226,7 +281,8 @@ function buildAbilityContext() {
           lane: l,
           z: startZ,
           depth: 220,
-          color: sharedColor
+          color: sharedColor,
+          abilityEffect: true
         });
       }
     },
@@ -238,7 +294,8 @@ function buildAbilityContext() {
         type: "barrier",
         lane: laneIdx,
         z: MAX_VIEW_Z - 320,
-        depth: 28
+        depth: 28,
+        abilityEffect: true
       });
       showToast("📸 PAPARAZZI CARPET in Lane " + (laneIdx + 1) + "! Watch the flashes!");
     }

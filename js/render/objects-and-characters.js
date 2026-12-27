@@ -302,21 +302,291 @@ function drawBillCorruptionObstacle(o, cx, scale) {
   ctx.restore();
 }
 
+function drawKeycapBlock(ctx, x, y, scale, keyLabel = "CTRL") {
+  const kw = 66 * scale;
+  const kh = 34 * scale;
+  const depth = 16 * scale;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = Math.max(1.2, 2 * scale);
+  ctx.beginPath();
+  ctx.moveTo(-kw * 0.54, 0);
+  ctx.lineTo(kw * 0.54, 0);
+  ctx.lineTo(kw * 0.46, -kh * 0.85);
+  ctx.lineTo(-kw * 0.46, -kh * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.roundRect(-kw * 0.54, -depth * 0.35, kw * 1.08, depth * 0.68, 4 * scale);
+  ctx.fill();
+  ctx.stroke();
+
+  const topGradient = ctx.createLinearGradient(0, -kh - depth * 0.35, 0, -depth * 0.2);
+  topGradient.addColorStop(0, "#f8fafc");
+  topGradient.addColorStop(0.65, "#e2e8f0");
+  topGradient.addColorStop(1, "#94a3b8");
+  ctx.fillStyle = topGradient;
+  ctx.strokeStyle = "#e0f2fe";
+  ctx.beginPath();
+  ctx.moveTo(-kw * 0.48, -depth * 0.25);
+  ctx.lineTo(kw * 0.48, -depth * 0.25);
+  ctx.lineTo(kw * 0.4, -kh * 0.92 - depth * 0.25);
+  ctx.lineTo(-kw * 0.4, -kh * 0.92 - depth * 0.25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 ${Math.max(9, Math.round(16 * scale))}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(keyLabel, 0, -kh * 0.48 - depth * 0.25);
+  ctx.restore();
+}
+
+function drawBitBlock(ctx, x, y, scale, bit = "1") {
+  const bw = 54 * scale;
+  const bh = 58 * scale;
+  const depth = 14 * scale;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#064e3b";
+  ctx.strokeStyle = "#34d399";
+  ctx.lineWidth = Math.max(1.2, 2 * scale);
+  ctx.beginPath();
+  ctx.roundRect(-bw * 0.5 + depth * 0.45, -bh - depth * 0.35, bw, bh, 6 * scale);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#022c22";
+  ctx.strokeStyle = "#86efac";
+  ctx.beginPath();
+  ctx.roundRect(-bw * 0.5, -bh, bw, bh, 6 * scale);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ecfdf5";
+  ctx.font = `900 ${Math.max(18, Math.round(34 * scale))}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(bit, 0, -bh * 0.48);
+  ctx.restore();
+}
+
+function drawErrorDialogBlock(ctx, x, y, scale, buttonLabel = "OK") {
+  const bw = 64 * scale;
+  const bh = 42 * scale;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = Math.max(1.2, 2 * scale);
+  ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
+  ctx.strokeRect(-bw * 0.5, -bh * 0.5, bw, bh);
+  ctx.fillStyle = "#1d4ed8";
+  ctx.fillRect(-bw * 0.5 + 2, -bh * 0.5 + 2, bw - 4, bh * 0.28);
+  ctx.fillStyle = "#fff";
+  ctx.font = `900 ${Math.max(6, Math.round(7.5 * scale))}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("ERROR.EXE", 0, -bh * 0.35);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.strokeStyle = "#334155";
+  ctx.fillRect(-bw * 0.34, 0, bw * 0.68, bh * 0.34);
+  ctx.strokeRect(-bw * 0.34, 0, bw * 0.68, bh * 0.34);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 ${Math.max(7, Math.round(10 * scale))}px monospace`;
+  ctx.fillText(buttonLabel, 0, bh * 0.17);
+  ctx.restore();
+}
+
+function drawSecurityShield(ctx, x, y, radius, color = "#fb7185", runTime = 0) {
+  const pulse = 1 + Math.sin(runTime * 14) * 0.1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(pulse, pulse);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -radius);
+  ctx.lineTo(radius * 0.86, -radius * 0.45);
+  ctx.lineTo(radius * 0.78, radius * 0.45);
+  ctx.lineTo(0, radius * 1.05);
+  ctx.lineTo(-radius * 0.78, radius * 0.45);
+  ctx.lineTo(-radius * 0.86, -radius * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color;
+  ctx.fillRect(-radius * 0.16, -radius * 0.48, radius * 0.32, radius * 0.58);
+  ctx.beginPath();
+  ctx.arc(0, radius * 0.34, radius * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.28, runTime * 8, runTime * 8 + Math.PI * 0.7);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFlamingMeteoroid(ctx, x, y, radius, angle, runTime) {
+  const tailLength = radius * 3.2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const tailGradient = ctx.createLinearGradient(-tailLength, 0, 0, 0);
+  tailGradient.addColorStop(0, "rgba(251, 146, 60, 0)");
+  tailGradient.addColorStop(0.6, "rgba(244, 63, 94, 0.65)");
+  tailGradient.addColorStop(1, "rgba(254, 240, 138, 0.95)");
+  ctx.fillStyle = tailGradient;
+  ctx.beginPath();
+  ctx.moveTo(-tailLength, 0);
+  ctx.lineTo(0, -radius * 0.85);
+  ctx.lineTo(0, radius * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(runTime * 6);
+  ctx.shadowColor = "#fb7185";
+  ctx.shadowBlur = 18 * Math.max(0.7, radius / 30);
+  const rockGradient = ctx.createRadialGradient(
+    -radius * 0.25,
+    -radius * 0.25,
+    radius * 0.1,
+    0,
+    0,
+    radius
+  );
+  rockGradient.addColorStop(0, "#fef08a");
+  rockGradient.addColorStop(0.55, "#f97316");
+  rockGradient.addColorStop(1, "#9f1239");
+  ctx.fillStyle = rockGradient;
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = Math.max(1, radius * 0.08);
+  ctx.beginPath();
+  for (let vertex = 0; vertex < 7; vertex++) {
+    const vertexAngle = (vertex / 7) * Math.PI * 2;
+    const vertexRadius = radius * (vertex % 2 === 0 ? 1 : 0.78);
+    const vertexX = Math.cos(vertexAngle) * vertexRadius;
+    const vertexY = Math.sin(vertexAngle) * vertexRadius;
+    if (vertex === 0) ctx.moveTo(vertexX, vertexY);
+    else ctx.lineTo(vertexX, vertexY);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMeteoroidTargetMarker(ctx, x, y, scale, runTime) {
+  const pulse = 1 + Math.sin(runTime * 10) * 0.12;
+  const markerScale = Math.max(0.45, scale);
+  ctx.save();
+  ctx.fillStyle = "rgba(249, 115, 22, 0.2)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2 * markerScale, 22 * markerScale * pulse, 8 * markerScale * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(251, 113, 133, 0.9)";
+  ctx.lineWidth = Math.max(1.5, 2.5 * markerScale);
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2 * markerScale, 18 * markerScale * pulse, 6 * markerScale * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(254, 240, 138, 0.9)";
+  ctx.lineWidth = Math.max(1, 1.5 * markerScale);
+  ctx.beginPath();
+  ctx.moveTo(x - 6 * markerScale, y + 2 * markerScale);
+  ctx.lineTo(x + 6 * markerScale, y + 2 * markerScale);
+  ctx.moveTo(x, y - 2 * markerScale);
+  ctx.lineTo(x, y + 6 * markerScale);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMeteoroidImpact(ctx, x, y, scale, remaining) {
+  const duration = 0.55;
+  const progress = 1 - Math.min(1, remaining / duration);
+  const effectScale = Math.max(0.45, scale);
+  const alpha = 1 - progress;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = "#fb923c";
+  ctx.lineWidth = Math.max(1.5, 4 * effectScale * (1 - progress * 0.55));
+  ctx.beginPath();
+  ctx.ellipse(
+    x,
+    y + 2 * effectScale,
+    (10 + 54 * progress) * effectScale,
+    (4 + 18 * progress) * effectScale,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.stroke();
+  for (let spark = 0; spark < 6; spark++) {
+    const angle = (spark / 6) * Math.PI * 2;
+    const distance = (8 + 36 * progress) * effectScale;
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(
+      x + Math.cos(angle) * distance,
+      y + Math.sin(angle) * distance * 0.35,
+      Math.max(1, 2.5 * effectScale * (1 - progress)),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawBillObstacle(o, cx, pF, scale) {
   if (o.billStyle === "corruption") {
     drawBillCorruptionObstacle(o, cx, scale);
     return;
   }
 
-  const settings = o.billStyle === "firewall"
-    ? { width: 138, height: 96, front: "#7f1d1d", top: "#fb923c", side: "#991b1b" }
-    : o.billStyle === "keyboard"
-      ? { width: 156, height: 116, front: "#0f172a", top: "#334155", side: "#020617" }
-      : o.billStyle === "binary"
-        ? { width: 142, height: 108, front: "#052e16", top: "#16a34a", side: "#14532d" }
-        : o.billStyle === "end_task"
-          ? { width: 132, height: 78, front: "#b91c1c", top: "#fb7185", side: "#7f1d1d" }
-          : { width: 132, height: 74, front: "#cbd5e1", top: "#eff6ff", side: "#64748b" };
+  if (o.billStyle === "keyboard") {
+    drawKeycapBlock(ctx, pF.x, pF.y, scale * 1.5, o.billLabel || "CTRL");
+    return;
+  }
+  if (o.billStyle === "binary") {
+    drawBitBlock(ctx, pF.x, pF.y, scale * 1.5, (o.billLabel || "1")[0]);
+    return;
+  }
+  if (o.billStyle === "error_dialog") {
+    const dialogScale = Math.min(scale * 2.4, 1);
+    drawErrorDialogBlock(ctx, pF.x, pF.y - 22 * dialogScale, dialogScale, o.billLabel || "OK");
+    return;
+  }
+  if (o.billStyle === "firewall") {
+    const shieldScale = scale * 1.5;
+    const radius = 30 * shieldScale;
+    drawSecurityShield(ctx, pF.x, pF.y - radius * 0.7, radius, "#fb7185", runTime);
+    return;
+  }
+  if (o.billStyle === "meteoroid") {
+    const radius = Math.max(7, 34 * scale);
+    const angle = Math.PI * 0.5 + Math.sin(runTime * 3 + o.z * 0.01) * 0.12;
+    drawFlamingMeteoroid(ctx, pF.x, pF.y, radius, angle, runTime);
+    return;
+  }
+
+  const settings = o.billStyle === "end_task"
+    ? { width: 132, height: 78, front: "#b91c1c", top: "#fb7185", side: "#7f1d1d" }
+    : { width: 132, height: 74, front: "#cbd5e1", top: "#eff6ff", side: "#64748b" };
 
   ctx.save();
   if (o.billStyle === "end_task") {
@@ -343,58 +613,7 @@ function drawBillObstacle(o, cx, pF, scale) {
   const frontWidth = box.fTR.x - box.fTL.x;
   const frontHeight = box.fBL.y - box.fTL.y;
 
-  if (o.billStyle === "error_dialog") {
-    ctx.fillStyle = "#f8fafc";
-    ctx.fillRect(left, top, frontWidth, frontHeight);
-    ctx.fillStyle = "#1d4ed8";
-    ctx.fillRect(left, top, frontWidth, frontHeight * 0.24);
-    ctx.fillStyle = "#eff6ff";
-    ctx.font = `bold ${Math.max(6, Math.floor(10 * scale))}px Tahoma, system-ui, sans-serif`;
-    ctx.textAlign = "left";
-    ctx.fillText("Windows 98", left + frontWidth * 0.06, top + frontHeight * 0.17);
-    ctx.fillStyle = "#0f172a";
-    ctx.font = `bold ${Math.max(7, Math.floor(12 * scale))}px Tahoma, system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("System warning", left + frontWidth * 0.5, top + frontHeight * 0.52);
-    ["OK", "Cancel", "Ignore"].forEach((label, index) => {
-      const buttonWidth = frontWidth * 0.29;
-      const buttonHeight = frontHeight * 0.2;
-      const buttonX = left + frontWidth * (0.035 + index * 0.32);
-      const buttonY = top + frontHeight * 0.72;
-      ctx.fillStyle = "#1e3a8a";
-      ctx.fillRect(buttonX, buttonY, buttonWidth, buttonHeight);
-      ctx.strokeStyle = "#bfdbfe";
-      ctx.lineWidth = Math.max(1, scale);
-      ctx.strokeRect(buttonX, buttonY, buttonWidth, buttonHeight);
-      ctx.fillStyle = "#fff";
-      ctx.font = `bold ${Math.max(5, Math.floor(8 * scale))}px system-ui, sans-serif`;
-      ctx.fillText(label, buttonX + buttonWidth * 0.5, buttonY + buttonHeight * 0.54);
-    });
-  } else if (o.billStyle === "firewall") {
-    const pulse = 0.64 + Math.sin(runTime * 8 + o.lane) * 0.12;
-    ctx.globalAlpha = pulse;
-    const centerX = left + frontWidth * 0.5;
-    const centerY = top + frontHeight * 0.48;
-    ctx.fillStyle = "#fb923c";
-    ctx.strokeStyle = "#fef08a";
-    ctx.lineWidth = Math.max(1, 2.5 * scale);
-    ctx.beginPath();
-    ctx.moveTo(centerX, centerY - frontHeight * 0.35);
-    ctx.lineTo(centerX + frontWidth * 0.28, centerY - frontHeight * 0.18);
-    ctx.lineTo(centerX + frontWidth * 0.22, centerY + frontHeight * 0.2);
-    ctx.lineTo(centerX, centerY + frontHeight * 0.38);
-    ctx.lineTo(centerX - frontWidth * 0.22, centerY + frontHeight * 0.2);
-    ctx.lineTo(centerX - frontWidth * 0.28, centerY - frontHeight * 0.18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#7f1d1d";
-    ctx.font = `900 ${Math.max(7, Math.floor(13 * scale))}px system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("FIREWALL", centerX, centerY + frontHeight * 0.02);
-  } else if (o.billStyle === "end_task") {
+  if (o.billStyle === "end_task") {
     ctx.fillStyle = "#450a0a";
     ctx.fillRect(left, top, frontWidth, frontHeight);
     const gradient = ctx.createLinearGradient(left, top, left + frontWidth, top + frontHeight);
@@ -410,64 +629,12 @@ function drawBillObstacle(o, cx, pF, scale) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(o.billLabel || "END TASK", left + frontWidth * 0.5, top + frontHeight * 0.5);
-  } else if (o.billStyle === "binary") {
-    ctx.fillStyle = "#022c22";
-    ctx.fillRect(left, top, frontWidth, frontHeight);
-    ctx.strokeStyle = "#4ade80";
-    ctx.lineWidth = Math.max(1, 2 * scale);
-    ctx.strokeRect(left + 3 * scale, top + 3 * scale, frontWidth - 6 * scale, frontHeight - 6 * scale);
-    ctx.fillStyle = "rgba(34, 197, 94, 0.2)";
-    ctx.fillRect(left + frontWidth * 0.08, top + frontHeight * 0.18, frontWidth * 0.84, frontHeight * 0.64);
-    ctx.fillStyle = "#bbf7d0";
-    ctx.font = `900 ${Math.max(9, Math.floor(19 * scale))}px monospace`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(o.billLabel || "0101", left + frontWidth * 0.5, top + frontHeight * 0.52);
-    ctx.fillStyle = "#4ade80";
-    ctx.font = `700 ${Math.max(6, Math.floor(8 * scale))}px monospace`;
-    ctx.fillText("BIT STREAM", left + frontWidth * 0.5, top + frontHeight * 0.82);
   } else {
-    ctx.fillStyle = "#111827";
+    ctx.fillStyle = settings.front;
     ctx.fillRect(left, top, frontWidth, frontHeight);
-    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeStyle = settings.side;
     ctx.lineWidth = Math.max(1, 2 * scale);
     ctx.strokeRect(left, top, frontWidth, frontHeight);
-    if (o.billLabel) {
-      const keyWidth = frontWidth * 0.76;
-      const keyHeight = frontHeight * 0.58;
-      const keyX = left + (frontWidth - keyWidth) * 0.5;
-      const keyY = top + (frontHeight - keyHeight) * 0.5 + Math.sin(runTime * 7 + o.lane) * frontHeight * 0.025;
-      ctx.fillStyle = o.billLabel === "ALT" ? "#7e22ce" : o.billLabel === "DEL" ? "#be123c" : "#0e7490";
-      ctx.beginPath();
-      ctx.roundRect(keyX, keyY, keyWidth, keyHeight, 5 * scale);
-      ctx.fill();
-      ctx.strokeStyle = "#cffafe";
-      ctx.lineWidth = Math.max(1, 2 * scale);
-      ctx.stroke();
-      ctx.fillStyle = "#fff";
-      ctx.font = `900 ${Math.max(7, Math.floor(15 * scale))}px system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(o.billLabel, keyX + keyWidth * 0.5, keyY + keyHeight * 0.54);
-    } else {
-      const keyWidth = frontWidth * 0.24;
-      const keyHeight = frontHeight * 0.42;
-      ["CTRL", "ALT", "DEL"].forEach((label, index) => {
-        const keyX = left + frontWidth * 0.08 + index * frontWidth * 0.29;
-        const keyY = top + frontHeight * 0.28 + Math.sin(runTime * 7 + index) * frontHeight * 0.025;
-        ctx.fillStyle = index === 1 ? "#a855f7" : "#0891b2";
-        ctx.beginPath();
-        ctx.roundRect(keyX, keyY, keyWidth, keyHeight, 3 * scale);
-        ctx.fill();
-        ctx.strokeStyle = "#cffafe";
-        ctx.stroke();
-        ctx.fillStyle = "#fff";
-        ctx.font = `900 ${Math.max(6, Math.floor(10 * scale))}px system-ui, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label, keyX + keyWidth * 0.5, keyY + keyHeight * 0.54);
-      });
-    }
   }
 
   if (o.glitchTimer > 0) {
@@ -492,19 +659,193 @@ function drawObstacle(o) {
   if (s <= 0.04) return;
 
   const isBillDropping = o.billDropTimer > 0 && o.billDropDuration > 0;
+  if (o.billStyle === "meteoroid") {
+    if (isBillDropping) drawMeteoroidTargetMarker(ctx, pF.x, pF.y, s, runTime);
+    if (o.billMeteorImpactTimer > 0) drawMeteoroidImpact(ctx, pF.x, pF.y, s, o.billMeteorImpactTimer);
+  }
   if (isBillDropping) {
-    const dropOffset = height * 0.42 * Math.min(1, o.billDropTimer / o.billDropDuration);
+    const isUltimateDrop = o.billStyle === "keyboard" || o.billStyle === "binary";
+    const dropProgress = 1 - Math.min(1, o.billDropTimer / o.billDropDuration);
+    const fallDistance = isUltimateDrop ? Math.max(0, pF.y - height * 0.15) : height * 0.42;
+    const dropOffset = isUltimateDrop
+      ? fallDistance * (1 - dropProgress * dropProgress)
+      : fallDistance * (1 - dropProgress);
     ctx.save();
     ctx.translate(0, -dropOffset);
-    const trail = ctx.createLinearGradient(pF.x, pF.y - height * 0.3, pF.x, pF.y - 12 * s);
-    trail.addColorStop(0, "rgba(56, 189, 248, 0)");
-    trail.addColorStop(1, "rgba(56, 189, 248, 0.75)");
+    const trailTop = pF.y - Math.max(dropOffset, 18 * s);
+    const trailColor = o.billStyle === "binary" ? "74, 222, 128" : "56, 189, 248";
+    const trail = ctx.createLinearGradient(pF.x, trailTop, pF.x, pF.y - 12 * s);
+    trail.addColorStop(0, `rgba(${trailColor}, 0)`);
+    trail.addColorStop(1, `rgba(${trailColor}, 0.85)`);
     ctx.strokeStyle = trail;
-    ctx.lineWidth = Math.max(2, 8 * s);
+    ctx.lineWidth = Math.max(2, (isUltimateDrop ? 10 : 8) * s);
     ctx.beginPath();
-    ctx.moveTo(pF.x, pF.y - height * 0.28);
+    ctx.moveTo(pF.x, trailTop);
     ctx.lineTo(pF.x, pF.y - 12 * s);
     ctx.stroke();
+  }
+
+  if (o.princeMotorcade) {
+    ctx.save();
+    const launchProgress = Math.min(1, (o.princeMotorcadeElapsed || 0) / 0.65);
+    const isTelegraphing = o.princeMotorcadeDelay > 0;
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.12 + launchProgress * 0.2})`;
+    ctx.beginPath();
+    ctx.ellipse(pF.x, pF.y - 22 * s, 72 * s, 22 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const exhaustFade = Math.max(0, 1 - (o.princeMotorcadeElapsed || 0) / 1.3);
+    if (isTelegraphing || exhaustFade > 0) {
+      const intensity = isTelegraphing ? 1 : exhaustFade;
+      const smokeScale = Math.max(s, 0.38);
+      const pulse = Math.sin(runTime * (isTelegraphing ? 9 : 20) + o.lane) * 0.5;
+      const smoke = ctx.createLinearGradient(pF.x, pF.y - 20 * smokeScale, pF.x, pF.y - 96 * smokeScale);
+      smoke.addColorStop(0, `rgba(248, 250, 252, ${0.88 * intensity})`);
+      smoke.addColorStop(1, "rgba(148, 163, 184, 0)");
+      ctx.fillStyle = smoke;
+      ctx.beginPath();
+      ctx.ellipse(pF.x, pF.y - (42 + pulse * 5) * smokeScale, (20 + Math.abs(pulse) * 5) * smokeScale, 48 * smokeScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (let puff = 0; puff < (isTelegraphing ? 5 : 3); puff++) {
+        const puffPhase = runTime * (isTelegraphing ? 3.2 : 7) + puff * 1.7 + o.lane;
+        const puffX = pF.x + Math.sin(puffPhase) * (8 + puff * 4) * smokeScale;
+        const puffY = pF.y - (24 + puff * 15 + Math.abs(Math.sin(puffPhase)) * 9) * smokeScale;
+        const puffSize = (12 + puff * 2 + Math.abs(Math.sin(puffPhase)) * 4) * smokeScale;
+        ctx.fillStyle = `rgba(${isTelegraphing ? "241, 245, 249" : "203, 213, 225"}, ${0.88 * intensity})`;
+        ctx.beginPath();
+        ctx.ellipse(puffX, puffY, puffSize, puffSize * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (!isTelegraphing && launchProgress > 0.05 && exhaustFade > 0) {
+      const smokeScale = Math.max(s, 0.38);
+      const exhaustGlow = ctx.createRadialGradient(pF.x, pF.y - 27 * smokeScale, 1, pF.x, pF.y - 27 * smokeScale, 30 * smokeScale);
+      exhaustGlow.addColorStop(0, `rgba(251, 191, 36, ${0.8 * launchProgress * exhaustFade})`);
+      exhaustGlow.addColorStop(1, "rgba(249, 115, 22, 0)");
+      ctx.fillStyle = exhaustGlow;
+      ctx.beginPath();
+      ctx.ellipse(pF.x, pF.y - 27 * smokeScale, 30 * smokeScale, 13 * smokeScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const trail = ctx.createLinearGradient(pF.x, pF.y - 35 * smokeScale, pF.x, pF.y - 130 * smokeScale);
+      trail.addColorStop(0, `rgba(250, 204, 21, ${0.7 * launchProgress * exhaustFade})`);
+      trail.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.strokeStyle = trail;
+      ctx.lineWidth = Math.max(2, 14 * smokeScale);
+      ctx.beginPath();
+      ctx.moveTo(pF.x, pF.y - 30 * smokeScale);
+      ctx.lineTo(pF.x + Math.sin(runTime * 14 + o.lane) * 10 * smokeScale, pF.y - 130 * smokeScale);
+      ctx.stroke();
+    }
+
+    const car = drawBox3D(cx, o.z, o.z + o.depth, 112, 72, 8, "#eab308", "#fde047", "#a16207");
+    ctx.fillStyle = "#172554";
+    ctx.fillRect(car.fTL.x + 18 * s, car.fTL.y + 12 * s, (car.fTR.x - car.fTL.x) - 36 * s, 18 * s);
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    ctx.ellipse(car.fBL.x + 20 * s, car.fBL.y - 4 * s, 11 * s, 5 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(car.fBR.x - 20 * s, car.fBR.y - 4 * s, 11 * s, 5 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(car.fBL.x + 8 * s, car.fBL.y - 17 * s, 13 * s, 7 * s);
+    ctx.fillRect(car.fBR.x - 21 * s, car.fBR.y - 17 * s, 13 * s, 7 * s);
+    ctx.fillStyle = "#7f1d1d";
+    ctx.fillRect(car.fTL.x + 8 * s, car.fTL.y + 16 * s, 10 * s, 6 * s);
+    ctx.fillRect(car.fTR.x - 18 * s, car.fTR.y + 16 * s, 10 * s, 6 * s);
+    if (isTelegraphing || exhaustFade > 0) {
+      const smokeScale = Math.max(s, 0.52);
+      const intensity = isTelegraphing ? 1 : exhaustFade;
+      const puffCount = isTelegraphing ? 5 : 3;
+      for (let puff = 0; puff < puffCount; puff++) {
+        const puffPhase = runTime * (isTelegraphing ? 3.2 : 7) + puff * 1.7 + o.lane;
+        const puffX = pF.x + Math.sin(puffPhase) * (8 + puff * 5) * smokeScale;
+        const puffY = pF.y - (96 + puff * 20 + Math.abs(Math.sin(puffPhase)) * 10) * smokeScale;
+        const puffRadius = (12 + puff * 2) * smokeScale;
+        ctx.fillStyle = `rgba(241, 245, 249, ${0.72 * intensity})`;
+        ctx.beginPath();
+        ctx.ellipse(puffX, puffY, puffRadius, puffRadius * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(148, 163, 184, ${0.3 * intensity})`;
+        ctx.beginPath();
+        ctx.ellipse(puffX + puffRadius * 0.2, puffY + puffRadius * 0.2, puffRadius * 0.65, puffRadius * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    if (isBillDropping) ctx.restore();
+    return;
+  }
+
+  if (o.princeHelicopter) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(pF.x, pF.y, 58 * s, 12 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const heli = drawBox3D(cx, o.z, o.z + o.depth, 132, 54, 54, "#64748b", "#cbd5e1", "#334155");
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = Math.max(2, 3 * s);
+    ctx.beginPath();
+    ctx.moveTo(heli.fTL.x - 28 * s, heli.fTL.y - 8 * s);
+    ctx.lineTo(heli.fTR.x + 28 * s, heli.fTR.y - 8 * s);
+    ctx.moveTo(pF.x, heli.fTL.y - 8 * s);
+    ctx.lineTo(pF.x, heli.fTL.y + 16 * s);
+    ctx.stroke();
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(pF.x - 24 * s, pF.y - 32 * s, 7 * s, 0, Math.PI * 2);
+    ctx.arc(pF.x + 24 * s, pF.y - 32 * s, 7 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (isBillDropping) ctx.restore();
+    return;
+  }
+
+  if (o.princePizzaBox) {
+    ctx.save();
+    ctx.translate(pF.x, pF.y - 40 * s);
+    ctx.rotate(runTime * 3.2);
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(-38 * s, -38 * s, 76 * s, 76 * s);
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = Math.max(2, 4 * s);
+    ctx.strokeRect(-38 * s, -38 * s, 76 * s, 76 * s);
+    ctx.fillStyle = "#991b1b";
+    ctx.font = `900 ${18 * s}px system-ui`;
+    ctx.textAlign = "center";
+    ctx.fillText("PIZZA", 0, 7 * s);
+    ctx.restore();
+    if (isBillDropping) ctx.restore();
+    return;
+  }
+
+  if (o.princeFootman) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.38)";
+    ctx.beginPath();
+    ctx.ellipse(pF.x, pF.y, 54 * s, 12 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const cart = drawBox3D(cx, o.z, o.z + o.depth, 104, 58, 8, "#64748b", "#e2e8f0", "#334155");
+    ctx.fillStyle = "#991b1b";
+    ctx.fillRect(cart.fTL.x + 16 * s, cart.fTL.y + 12 * s, (cart.fTR.x - cart.fTL.x) - 32 * s, 10 * s);
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = `900 ${12 * s}px system-ui`;
+    ctx.textAlign = "center";
+    ctx.fillText("TEA", (cart.fTL.x + cart.fTR.x) * 0.5, cart.fTL.y + 42 * s);
+    const pathEndLane = Math.max(0, Math.min(2, o.lane + (o.princeDirection || 1) * 0.5));
+    const pathStart = project3D(cx, 14, o.z + 100);
+    const pathEnd = project3D((pathEndLane - 1) * LANE_WIDTH, 14, o.z + 320);
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.78)";
+    ctx.lineWidth = Math.max(1.5, 2 * s);
+    ctx.setLineDash([5 * s, 5 * s]);
+    ctx.beginPath();
+    ctx.moveTo(pathStart.x, pathStart.y);
+    ctx.lineTo(pathEnd.x, pathEnd.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    if (isBillDropping) ctx.restore();
+    return;
   }
 
   if (o.billTrafficAmbush) {

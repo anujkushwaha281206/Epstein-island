@@ -78,7 +78,7 @@ function updateGuardAI(dt) {
       guard.targetZ = GUARD_NORMAL_Z;
       pickNextAbility();
     }
-  } else if (hasAbilities && nextAbility && !ultActive && !waitingForVoice) {
+  } else if (hasAbilities && nextAbility && !isAbilityEffectActive()) {
     abilityCooldown -= dt;
     if (abilityCooldown <= 0) {
       const ab = nextAbility;
@@ -246,6 +246,9 @@ function updateBillEffects(dt) {
     if (billEffects.corruptionRemaining > 0 && billEffects.corruptionSpawnTimer <= 0) {
       spawnBillCorruptionWave();
       billEffects.corruptionSpawnTimer = 1.5;
+    } else if (billEffects.corruptionRemaining === 0) {
+      billEffects.corruptionSpawnTimer = 0;
+      clearBillCorruptionHazards();
     }
   }
   if (billEffects.trafficAmbushRemaining > 0) {
@@ -291,6 +294,7 @@ function spawnBillCorruptionWave() {
         : null;
       obstacles.push({
         type: isFake ? "fake_bus" : type,
+        abilityEffect: true,
         billStyle: "corruption",
         billObjectType: type,
         billCorruptFake: isFake,
@@ -328,6 +332,7 @@ function spawnBillTrafficAmbushWave() {
     const type = Math.random() < 0.58 ? "car" : "bus";
     obstacles.push({
       type,
+      abilityEffect: true,
       billTrafficAmbush: true,
       lane,
       z,
@@ -344,7 +349,7 @@ function spawnBillTrafficAmbushWave() {
 function spawnBillUltimatePattern(style) {
   const lanes = [0, 1, 2];
   const startZ = MAX_VIEW_Z - 460;
-  billEffects.ultimateThrowRemaining = 0.62;
+  billEffects.ultimateThrowRemaining = 0.7;
   if (style === "end_task") {
     const lane = lanes[Math.floor(Math.random() * lanes.length)];
     obstacles.push({
@@ -362,8 +367,68 @@ function spawnBillUltimatePattern(style) {
     return;
   }
 
+  if (style === "meteor_pair") {
+    const meteorLane = billEffects.ultimatePatternIndex % lanes.length;
+    const blockLane = (meteorLane + 1) % lanes.length;
+    const dropDuration = 0.7;
+    obstacles.push(
+      {
+        type: "bus",
+        lane: meteorLane,
+        z: startZ,
+        depth: 130,
+        billDropTimer: dropDuration,
+        billDropDuration: dropDuration,
+        billStyle: "meteoroid",
+        waveSource: true
+      },
+      {
+        type: "bus",
+        lane: blockLane,
+        z: startZ,
+        depth: 130,
+        billDropTimer: dropDuration,
+        billDropDuration: dropDuration,
+        billStyle: "firewall",
+        waveSource: true
+      }
+    );
+    return;
+  }
+
+  if (style === "keyboard") {
+    const keyLane = billEffects.ultimatePatternIndex % lanes.length;
+    const bitLane = (keyLane + 2) % lanes.length;
+    const dropDuration = 0.8;
+    obstacles.push(
+      {
+        type: "bus",
+        lane: keyLane,
+        z: startZ,
+        depth: 150,
+        billDropTimer: dropDuration,
+        billDropDuration: dropDuration,
+        billStyle: "keyboard",
+        billLabel: ["CTRL", "ALT", "DEL"][billEffects.ultimatePatternIndex % 3],
+        waveSource: true
+      },
+      {
+        type: "bus",
+        lane: bitLane,
+        z: startZ,
+        depth: 110,
+        billDropTimer: dropDuration,
+        billDropDuration: dropDuration,
+        billStyle: "binary",
+        billLabel: billEffects.ultimatePatternIndex % 2 === 0 ? "0101" : "1010",
+        waveSource: true
+      }
+    );
+    return;
+  }
+
   let blockedLanes;
-  if (style === "binary" || style === "keyboard") {
+  if (style === "binary") {
     const shuffledLanes = lanes.slice();
     for (let i = shuffledLanes.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -375,23 +440,18 @@ function spawnBillUltimatePattern(style) {
     blockedLanes = lanes.filter((lane) => lane !== safeLane);
   }
 
-  blockedLanes.forEach((lane, index) => {
+  blockedLanes.forEach((lane) => {
     const isFirewall = style === "firewall";
-    const isKeyboard = style === "keyboard";
     const isBinary = style === "binary";
     obstacles.push({
-      type: isFirewall || isKeyboard || isBinary ? "bus" : "barrier",
+      type: isFirewall || isBinary ? "bus" : "barrier",
       lane,
       z: startZ,
-      depth: isKeyboard ? 150 : isBinary ? 110 : isFirewall ? 130 : 78,
+      depth: isBinary ? 110 : isFirewall ? 130 : 78,
       billDropTimer: 0.72,
       billDropDuration: 0.72,
       billStyle: style,
-      billLabel: isKeyboard
-        ? ["CTRL", "ALT", "DEL"][(billEffects.ultimatePatternIndex + index) % 3]
-        : isBinary
-          ? Math.random() < 0.5 ? "0101" : "1010"
-          : "",
+      billLabel: isBinary ? Math.random() < 0.5 ? "0101" : "1010" : "",
       waveSource: true
     });
   });
@@ -446,12 +506,29 @@ function update(dt) {
     }
   }
   if (redCarpetTimer > 0) redCarpetTimer = Math.max(0, redCarpetTimer - dt);
+  if (princeRoyalLockTimer > 0) princeRoyalLockTimer = Math.max(0, princeRoyalLockTimer - dt);
+  if (princeRoyalLockTimer === 0) princeRoyalLockLane = -1;
+  if (princeAlibiPinTimer > 0) {
+    princeAlibiPinTimer = Math.max(0, princeAlibiPinTimer - dt);
+    if (princeAlibiPinTimer === 0 && princeAlibiTetherActive) {
+      player.lane = princeAlibiPinLane >= 0 ? princeAlibiPinLane : player.lane;
+      princeAlibiTetherActive = false;
+      princeAlibiPinLane = -1;
+      screenShakeTimer = Math.max(screenShakeTimer, 0.2);
+      showToast("ALIBI SWAP! Zipped back to the pinned lane!");
+      SoundFX.swap();
+    }
+  }
+  princeFlashRemaining = Math.max(0, princeFlashRemaining - dt);
+  princeAfterimageRemaining = Math.max(0, princeAfterimageRemaining - dt);
 
   if (active && active.ultimate) {
     const chargeTime = active.ultimate.chargeTime || 90;
     if (!ultActive) {
-      ultCharge += dt;
-      if (ultCharge >= chargeTime && !waitingForVoice) startOfficerUltimateNow();
+      if (!isAbilityEffectActive()) {
+        ultCharge += dt;
+        if (ultCharge >= chargeTime && !waitingForVoice) startOfficerUltimateNow();
+      }
     } else {
       ultTimer += dt;
       if (active.name === "Bill Gates") {
@@ -473,21 +550,21 @@ function update(dt) {
         } else if (ultTimer < 15) {
           if (ultStage < 1) {
             ultStage = 1;
-            billEffects.ultimateSpawnTimer = 0.25;
-            showToast("2/3: game.exe NOT RESPONDING! 1-second movement delay!");
+            billEffects.ultimateSpawnTimer = 0.7;
+            showToast("2/4: INPUT LAG! 0.7-second response delay! Meteor + firewall incoming!");
           }
           billEffects.ultimateSpawnTimer -= dt;
           if (billEffects.ultimateSpawnTimer <= 0) {
-            spawnBillUltimatePattern("end_task");
+            spawnBillUltimatePattern("meteor_pair");
             billEffects.ultimatePatternIndex++;
             billEffects.ultimateSpawnTimer = 1.55;
           }
         } else if (ultTimer < 18.5) {
           if (ultStage < 2) {
             ultStage = 2;
-            billEffects.ultimateSpawnTimer = 0.25;
+            billEffects.ultimateSpawnTimer = 0.7;
             screenShakeTimer = Math.max(screenShakeTimer, 0.45);
-            showToast("3/3: THE WATCHER IS HERE! BINARY BARRAGE!");
+            showToast("3/4: THE WATCHER IS HERE! BINARY BARRAGE!");
           }
           billEffects.ultimateSpawnTimer -= dt;
           if (billEffects.ultimateSpawnTimer <= 0) {
@@ -498,11 +575,14 @@ function update(dt) {
         } else if (ultTimer < 20) {
           ultStage = 2;
         } else if (ultTimer < ultimateDuration) {
+          if (ultStage < 3) {
+            ultStage = 3;
+            showToast("4/4: KEYBOARD SLAM! Dodge CTRL, ALT, and DEL!");
+          }
           if (!billEffects.ultimateKeyboardPhaseStarted) {
             billEffects.ultimateKeyboardPhaseStarted = true;
             billEffects.ultimateSpawnTimer = 1;
             screenShakeTimer = Math.max(screenShakeTimer, 0.45);
-            showToast("KEYBOARD SLAM! Dodge CTRL, ALT, and DEL!");
           }
           billEffects.ultimateSpawnTimer -= dt;
           if (billEffects.ultimateSpawnTimer <= 0) {
@@ -649,6 +729,65 @@ function update(dt) {
           score += 500; coins += 20; SoundFX.escape();
           showToast("TRADE DEAL SIGNED! +500 Score & +20 Coins!");
         }
+      } else if (active.name === "Prince Andrew") {
+        if (ultTimer < 8.0) {
+          ultStage = 0;
+          ultTimeScale = 1.08;
+          if (ultBlastIndex !== Math.floor(ultTimer / 3.4)) {
+            ultBlastIndex = Math.floor(ultTimer / 3.4);
+            buildAbilityContext().spawnPrinceMotorcade();
+          }
+        } else if (ultTimer < 16.0) {
+          if (ultStage < 1) {
+            ultStage = 1;
+            princeRoyalLockLane = player.lane;
+            princeRoyalLockTimer = 2.5;
+            princeAlibiPinLane = player.lane;
+            princeAlibiPinTimer = 2.5;
+            princeAlibiTetherActive = true;
+            showToast("Pizza Express Express! Footmen and pizza boxes!");
+          }
+          ultTimeScale = 1.12;
+          if (Math.floor(ultTimer * 2) !== ultBlastIndex) {
+            ultBlastIndex = Math.floor(ultTimer * 2);
+            const lane = Math.floor(Math.random() * 3);
+            obstacles.push({ type: "barrier", lane, z: MAX_VIEW_Z - 260, depth: 42, color: "#f97316", princePizzaBox: true });
+            obstacles.push(
+              { type: "barrier", lane: 0, z: MAX_VIEW_Z - 520, depth: 35, color: "#64748b", princeFootman: true, princeDirection: 1 },
+              { type: "barrier", lane: 2, z: MAX_VIEW_Z - 700, depth: 35, color: "#64748b", princeFootman: true, princeDirection: -1 }
+            );
+          }
+        } else if (ultTimer < 24.0) {
+          ultStage = 2;
+          ultTimeScale = 1.15;
+          princeFlashRemaining = (Math.floor(ultTimer * 2) % 2 === 0) ? 0.12 : 0;
+          princeAfterimageRemaining = 1.5;
+          if (Math.floor(ultTimer * 1.2) !== ultBlastIndex) {
+            ultBlastIndex = Math.floor(ultTimer * 1.2);
+            const lane = Math.floor(Math.random() * 3);
+            obstacles.push({
+              type: "car",
+              lane,
+              z: MAX_VIEW_Z - 160,
+              depth: 170,
+              color: "#94a3b8",
+              princeHelicopter: true
+            });
+          }
+        } else {
+          ultActive = false;
+          ultStage = 0;
+          ultTimeScale = 1.0;
+          princeRoyalLockLane = -1;
+          princeRoyalLockTimer = 0;
+          princeFlashRemaining = 0;
+          princeAfterimageRemaining = 0;
+          obstacles = obstacles.filter((obstacle) => !obstacle.princeMotorcade && !obstacle.princePizzaBox && !obstacle.princeFootman && !obstacle.princeHelicopter);
+          score += 500;
+          coins += 20;
+          SoundFX.escape();
+          showToast("Royal Escort ended! +500 Score & +20 Coins!");
+        }
       } else {
         if (ultTimer < 4.0) {
           ultStage = 0; ultTimeScale = 1.18; ultBlastLane = -1;
@@ -725,13 +864,15 @@ function update(dt) {
     paparazziFlashAlpha = Math.max(0, paparazziFlashAlpha - dt * 6.5);
   }
 
-  const isBoss = active && (active.name === "Hawking" || active.name === "Trump");
+  const isBoss = active && (active.name === "Hawking" || active.name === "Trump" || active.name === "Prince Andrew");
   const expSpeedFactor = isBoss ? Math.min(2.2, Math.pow(1.06, runTime / 6)) : 1.0;
   const execSpeedMult = execOrderTimer > 0 ? (execOrderType === "speed_boost" ? 1.45 : execOrderType === "slow_down" ? 0.62 : 1.0) : 1.0;
   const carpetMult = onRedCarpet ? 1.15 : 1.0;
   const scoreMult = (boostTimer > 0 ? 1.8 : 1.0) * (ultActive && active.name === "Trump" && ultStage === 2 ? 2.0 : 1.0);
-  const effectiveSpeed = (boostTimer > 0 ? speed * 1.4 : speed) * ultTimeScale * carpetMult * expSpeedFactor * execSpeedMult;
-  speed = Math.min(maxSpeed, 480 + runTime * 4.5);
+  const billCorruptionActive = active && active.name === "Bill Gates" && billEffects.corruptionRemaining > 0;
+  speed = Math.min(billCorruptionActive ? 480 : maxSpeed, 480 + runTime * 4.5);
+  const rawEffectiveSpeed = (boostTimer > 0 ? speed * 1.4 : speed) * ultTimeScale * carpetMult * expSpeedFactor * execSpeedMult;
+  const effectiveSpeed = billCorruptionActive ? Math.min(480, rawEffectiveSpeed) : rawEffectiveSpeed;
 
   roadScroll += effectiveSpeed * dt;
   distance += (effectiveSpeed / 100) * dt * 2.2;
@@ -771,8 +912,9 @@ function update(dt) {
   if (spawnTimer <= 0) {
     const isTrumpUltAll = active && active.name === "Trump" && ultActive;
     const isBillUlt = active && active.name === "Bill Gates" && ultActive;
+    const isPrinceUlt = active && active.name === "Prince Andrew" && ultActive;
     const isBillCorruption = active && active.name === "Bill Gates" && billEffects.corruptionRemaining > 0;
-    if (!isTrumpUltAll && !isBillUlt && !isBillCorruption) spawnObstaclePattern();
+    if (!isTrumpUltAll && !isBillUlt && !isPrinceUlt && !isBillCorruption) spawnObstaclePattern();
     spawnTimer = isBoss
       ? Math.max(0.32, 1.6 * Math.pow(0.95, runTime / 5))
       : Math.max(0.85, 1.65 - runTime * 0.01);
@@ -785,17 +927,59 @@ function update(dt) {
 
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
+    if (o.princeFootman) {
+      if (o.princeDirection === undefined) o.princeDirection = Math.random() < 0.5 ? -1 : 1;
+      o.lane += o.princeDirection * dt * 0.8;
+      if (o.lane <= 0) { o.lane = 0; o.princeDirection = 1; }
+      if (o.lane >= 2) { o.lane = 2; o.princeDirection = -1; }
+    }
+    if (o.billMeteorImpactTimer > 0) {
+      o.billMeteorImpactTimer = Math.max(0, o.billMeteorImpactTimer - dt);
+    }
+    let meteorJustLanded = false;
     if (o.billDropTimer > 0) {
       o.billDropTimer = Math.max(0, o.billDropTimer - dt);
       if (o.billDropTimer === 0) {
-        const landing = project3D((o.lane - 1) * LANE_WIDTH, 24, o.z + o.depth * 0.5);
-        spawnParticles(landing.x, landing.y, o.billStyle === "keyboard" ? "#a855f7" : "#38bdf8", 10);
+        const isMeteoroid = o.billStyle === "meteoroid";
+        meteorJustLanded = isMeteoroid;
+        const landing = project3D(
+          (o.lane - 1) * LANE_WIDTH,
+          isMeteoroid ? 0 : 24,
+          o.z + (isMeteoroid ? 0 : o.depth * 0.5)
+        );
+        if (isMeteoroid) o.billMeteorImpactTimer = 0.55;
+        const landingColor = o.billStyle === "keyboard"
+          ? "#38bdf8"
+          : o.billStyle === "binary"
+            ? "#4ade80"
+            : o.billStyle === "meteoroid"
+              ? "#fb7185"
+              : o.billStyle === "firewall"
+                ? "#fb7185"
+                : o.billStyle === "error_dialog"
+                  ? "#1d4ed8"
+                  : "#38bdf8";
+        spawnParticles(landing.x, landing.y, landingColor, 10);
         screenShakeTimer = Math.max(screenShakeTimer, 0.12);
       }
     }
+    let movementDt = meteorJustLanded ? 0 : dt;
+    if (o.princeMotorcadeDelay > 0) {
+      const delayElapsed = Math.min(dt, o.princeMotorcadeDelay);
+      o.princeMotorcadeDelay -= delayElapsed;
+      movementDt -= delayElapsed;
+    }
     const moveMult = (o.type === "bus" || o.type === "fake_bus" || o.type === "car") ? 1.2 : 1.0;
     const ambushMult = o.billTrafficAmbush ? 1.25 : 1;
-    o.z -= effectiveSpeed * dt * moveMult * ambushMult;
+    let motorcadeSpeed = moveMult;
+    if (o.princeMotorcade && movementDt > 0) {
+      const launchStart = o.princeMotorcadeElapsed || 0;
+      const launchEnd = launchStart + movementDt;
+      o.princeMotorcadeElapsed = launchEnd;
+      const launchProgress = Math.min(1, (launchStart + launchEnd) / (2 * 0.65));
+      motorcadeSpeed = moveMult + 2.8 * launchProgress;
+    }
+    o.z -= effectiveSpeed * movementDt * motorcadeSpeed * ambushMult;
     if (o.glitchTimer > 0) o.glitchTimer = Math.max(0, o.glitchTimer - dt);
     if (active.name === "Bill Gates" && ultActive && o.billStyle === "end_task" && !o.waveTriggered && o.z < PLAYER_Z + 360) {
       o.waveTriggered = true;
@@ -826,7 +1010,7 @@ function update(dt) {
         }
         let hit = false;
         if (o.type === "bus") hit = player.y < 145;
-        else if (o.type === "car") hit = player.y < 90;
+        else if (o.type === "car") hit = player.y < 60;
         else if (o.type === "barrier") hit = player.y < 42;
         else if (o.type === "gantry") hit = !player.isSliding && player.y < 120;
         else if (o.type === "black_hole") hit = true;

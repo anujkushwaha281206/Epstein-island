@@ -139,6 +139,15 @@ function updateHUD() {
   if (redCarpetTimer > 0) {
     html += `<span class="badge" style="background:#dc2626;color:#fef08a;">📸 PAPARAZZI ${Math.ceil(redCarpetTimer)}s</span>`;
   }
+  if (princeRoyalLockTimer > 0) {
+    html += `<span class="badge" style="background:#991b1b;color:#fde68a;">ROYAL LOCK Lane ${princeRoyalLockLane + 1} ${Math.ceil(princeRoyalLockTimer)}s</span>`;
+  }
+  if (princeAlibiPinTimer > 0) {
+    html += `<span class="badge" style="background:#7c3aed;color:#fff;">ALIBI PIN ${princeAlibiPinTimer.toFixed(1)}s</span>`;
+  }
+  if (princeAfterimageRemaining > 0) {
+    html += `<span class="badge" style="background:#f8fafc;color:#1e293b;">FLASH ${princeAfterimageRemaining.toFixed(1)}s</span>`;
+  }
 
   const active = getActiveChaser();
   const alertBanner = document.getElementById("abilityAlertBanner");
@@ -198,17 +207,39 @@ function updateHUD() {
     if (ultFill) ultFill.style.width = `${pct}%`;
     if (ultPct) ultPct.textContent = ultActive ? "ULT!" : `${pct}%`;
     if (ultActive && alertBanner && alertIcon && alertText) {
-      if (active.name === "Trump") {
+      if (active.name === "Prince Andrew") {
+        if (ultStage === 0) {
+          alertIcon.textContent = "👑";
+          alertText.textContent = "1/3 BUCKINGHAM GATES & MOTORCADE!";
+          alertBanner.style.borderColor = "#facc15";
+        } else if (ultStage === 1) {
+          alertIcon.textContent = "🍕";
+          alertText.textContent = "2/3 PIZZA EXPRESS & FOOTMEN!";
+          alertBanner.style.borderColor = "#f97316";
+        } else {
+          alertIcon.textContent = "🚁";
+          alertText.textContent = "3/3 ROYAL HELICOPTER & PAPARAZZI!";
+          alertBanner.style.borderColor = "#ef4444";
+        }
+        alertBanner.classList.remove("hidden");
+      } else if (active.name === "Trump") {
         if (ultStage === 0) { alertIcon.textContent = "💨"; alertText.textContent = "1/3 TARIFF DASH! DODGE TRUMP!"; alertBanner.style.borderColor = "#facc15"; }
         else if (ultStage === 1) { alertIcon.textContent = "⏳"; alertText.textContent = "NEXT: HORMUZ BLOCKADE..."; alertBanner.style.borderColor = "#f97316"; }
         else if (ultStage === 2) { alertIcon.textContent = "🚢"; alertText.textContent = "2/3 SHIPS FIRING! DODGE BLUE!"; alertBanner.style.borderColor = "#38bdf8"; }
         else if (ultStage === 3) { alertIcon.textContent = "🚁"; alertText.textContent = "3/3 SHIPS + HELIS! DODGE BOTH!"; alertBanner.style.borderColor = "#f43f5e"; }
         else { alertIcon.textContent = "🚢"; alertText.textContent = `3/3 BLOCKADE ${ultBlastIndex + 1}/${ultBlastTotal}`; alertBanner.style.borderColor = "#f43f5e"; }
       } else if (active.name === "Bill Gates") {
-        if (ultStage === 0) { alertIcon.textContent = "🪟"; alertText.textContent = "1/3 PIXEL VOID! DODGE OK / CANCEL / IGNORE!"; alertBanner.style.borderColor = "#38bdf8"; }
-        else if (ultStage === 1) { alertIcon.textContent = "🛑"; alertText.textContent = "2/3 game.exe NOT RESPONDING! 1s INPUT LAG!"; alertBanner.style.borderColor = "#ef4444"; }
-        else if (ultTimer < 20) { alertIcon.textContent = "0️⃣"; alertText.textContent = "3/3 THE WATCHER: BINARY BARRAGE!"; alertBanner.style.borderColor = "#22c55e"; }
-        else { alertIcon.textContent = "⌨️"; alertText.textContent = "3/3 CTRL / ALT / DEL KEYBOARD SLAM!"; alertBanner.style.borderColor = "#a855f7"; }
+        if (ultStage === 0) { alertIcon.textContent = "🪟"; alertText.textContent = "1/4 PIXEL VOID! DODGE OK / CANCEL / IGNORE!"; alertBanner.style.borderColor = "#38bdf8"; }
+        else if (ultStage === 1) {
+          const pendingLag = billEffects.pendingControls.reduce((max, control) => Math.max(max, control.remaining), 0);
+          alertIcon.textContent = "🛑";
+          alertText.textContent = pendingLag > 0
+            ? `2/4 INPUT LAG ${pendingLag.toFixed(1)}s!`
+            : "2/4 INPUT LAG: 0.7s!";
+          alertBanner.style.borderColor = "#ef4444";
+        }
+        else if (ultStage === 2) { alertIcon.textContent = "0️⃣"; alertText.textContent = "3/4 THE WATCHER: BINARY BARRAGE!"; alertBanner.style.borderColor = "#22c55e"; }
+        else { alertIcon.textContent = "⌨️"; alertText.textContent = "4/4 CTRL / ALT / DEL KEYBOARD SLAM!"; alertBanner.style.borderColor = "#a855f7"; }
       } else {
         if (ultTimer < 4.0) { alertIcon.textContent = "🌌"; alertText.textContent = "1/3 EVENT HORIZON!"; alertBanner.style.borderColor = "#c084fc"; }
         else if (ultTimer < 6.5) { alertIcon.textContent = "⏳"; alertText.textContent = "NEXT: TIME DILATION..."; alertBanner.style.borderColor = "#fbbf24"; }

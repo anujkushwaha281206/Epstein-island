@@ -16,6 +16,7 @@ document.getElementById("playBtn").addEventListener("click", startGame);
 document.getElementById("restartBtn").addEventListener("click", startGame);
 document.getElementById("pauseRestartBtn").addEventListener("click", startGame);
 document.getElementById("pauseBtn").addEventListener("click", togglePause);
+document.getElementById("pauseMenuBtn").addEventListener("click", returnToMainMenu);
 document.getElementById("resumeBtn").addEventListener("click", togglePause);
 document.getElementById("breakFreeBtn").addEventListener("click", mashBreakFree);
 document.getElementById("eventAvatarTap").addEventListener("click", mashBreakFree);
@@ -106,7 +107,6 @@ document.getElementById("devSpawnObstacleBtn").addEventListener("click", () => {
 });
 document.getElementById("startPrevBtn").addEventListener("click", () => cycleChaser(-1));
 document.getElementById("startNextBtn").addEventListener("click", () => cycleChaser(1));
-document.getElementById("pauseSwapBtn").addEventListener("click", () => cycleChaser(1));
 document.getElementById("overSwapBtn").addEventListener("click", () => cycleChaser(1));
 
 const carouselEl = document.getElementById("chaserCarousel");
@@ -127,10 +127,7 @@ document.getElementById("openShopFromStart").addEventListener("click", () => {
 document.getElementById("closeShopBtn").addEventListener("click", () => shopModal.classList.add("hidden"));
 
 document.getElementById("overMenuBtn").addEventListener("click", () => {
-  stopAllCutscenes();
-  gameState = STATE.START;
-  gameOverScreen.classList.add("hidden");
-  startScreen.classList.remove("hidden");
+  returnToMainMenu();
 });
 
 document.getElementById("muteBtn").addEventListener("click", () => {
@@ -202,7 +199,7 @@ document.getElementById("customImageInput").addEventListener("change", (e) => {
           status: "ready"
         };
         chaserRegistry.push(newEntry);
-        activeChaserIndex = newEntry.id;
+        setActiveChaserIndex(newEntry.id);
         syncOutfitInputs();
         updateAllChaserPreviews();
         renderRosterList();

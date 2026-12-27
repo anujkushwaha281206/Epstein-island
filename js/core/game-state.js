@@ -107,6 +107,15 @@ let paparazziFlashAlpha = 0;
 let paparazziFlashCooldown = 0;
 let paparazziBurstTimer = 0;
 
+// Prince Andrew regular-ability states
+let princeRoyalLockLane = -1;
+let princeRoyalLockTimer = 0;
+let princeAlibiPinLane = -1;
+let princeAlibiPinTimer = 0;
+let princeAlibiTetherActive = false;
+let princeFlashRemaining = 0;
+let princeAfterimageRemaining = 0;
+
 // Ultimate Ability states
 let ultCharge = 0;
 let ultActive = false;
@@ -201,6 +210,10 @@ function startOfficerUltimateNow() {
     showToast("Select a character with a registered ultimate first.");
     return;
   }
+  if (isAbilityEffectActive()) {
+    showToast("Wait for the current ability to finish before starting the ultimate.");
+    return;
+  }
   castState = { type: null, timer: 0, duration: 2.0, targetLane: 1, onComplete: null };
   turboState = "idle";
   waitingForVoice = true;
@@ -235,7 +248,7 @@ function startOfficerUltimateNow() {
     if (active.name === "Bill Gates") {
       billEffects.ultimateIntroRemaining = 2.8;
       billEffects.ultimateThrowRemaining = 0;
-      billEffects.ultimateSpawnTimer = 0.45;
+      billEffects.ultimateSpawnTimer = 0.7;
       billEffects.ultimatePatternIndex = 0;
       billEffects.ultimateKeyboardPhaseStarted = false;
       billEffects.ultimateShockwaveRemaining = 0;
@@ -245,7 +258,7 @@ function startOfficerUltimateNow() {
     showToast(active.name === "Trump"
       ? "1/3: TARIFF DASH! Dodge Trump!"
       : active.name === "Bill Gates"
-        ? "1/3: POP-UP STORM! Firewall lockdown!"
+        ? "1/4: POP-UP STORM! Firewall lockdown!"
         : "1/3: EVENT HORIZON! Keep dodging!");
   }, 12000);
 }

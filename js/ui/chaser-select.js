@@ -4,6 +4,26 @@ function getActiveChaser() {
   return chaserRegistry[activeChaserIndex] || chaserRegistry[0];
 }
 
+let carouselRotationIndex = activeChaserIndex;
+
+function setActiveChaserIndex(index, direction) {
+  const count = chaserRegistry.length;
+  if (count === 0) {
+    activeChaserIndex = 0;
+    carouselRotationIndex = 0;
+    return;
+  }
+
+  activeChaserIndex = ((index % count) + count) % count;
+  if (direction === -1 || direction === 1) {
+    carouselRotationIndex += direction;
+    return;
+  }
+
+  const turns = Math.round((carouselRotationIndex - activeChaserIndex) / count);
+  carouselRotationIndex = activeChaserIndex + turns * count;
+}
+
 function stopAllCutscenes() {
   chaserRegistry.forEach((c) => {
     if (typeof c.stopCutscene === "function") c.stopCutscene();
@@ -38,7 +58,7 @@ function updateCylindricalCarousel() {
       const mini = item.querySelector("canvas");
       drawChaserAvatar(mini.getContext("2d"), 26, 28, 44, entry, 0);
       item.addEventListener("click", () => {
-        activeChaserIndex = idx;
+        setActiveChaserIndex(idx);
         SoundFX.swap();
         syncOutfitInputs();
         updateAllChaserPreviews();
@@ -59,7 +79,7 @@ function updateCylindricalCarousel() {
     });
   }
 
-  ring.style.transform = `rotateY(${-activeChaserIndex * angleStep}deg)`;
+  ring.style.transform = `rotateY(${-carouselRotationIndex * angleStep}deg)`;
   Array.from(ring.children).forEach((el, idx) => {
     el.style.opacity = idx === activeChaserIndex ? "1" : "0.42";
   });
@@ -67,7 +87,7 @@ function updateCylindricalCarousel() {
 
 function cycleChaser(dir = 1) {
   const step = dir < 0 ? -1 : 1;
-  activeChaserIndex = (activeChaserIndex + step + chaserRegistry.length) % chaserRegistry.length;
+  setActiveChaserIndex(activeChaserIndex + step, step);
   const c = getActiveChaser();
   SoundFX.swap();
   syncOutfitInputs();

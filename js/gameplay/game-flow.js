@@ -30,6 +30,13 @@ function resetRun() {
   paparazziFlashAlpha = 0;
   paparazziFlashCooldown = 0;
   paparazziBurstTimer = 0;
+  princeRoyalLockLane = -1;
+  princeRoyalLockTimer = 0;
+  princeAlibiPinLane = -1;
+  princeAlibiPinTimer = 0;
+  princeAlibiTetherActive = false;
+  princeFlashRemaining = 0;
+  princeAfterimageRemaining = 0;
   ultCharge = 0;
   ultActive = false;
   ultTimer = 0;
@@ -104,6 +111,16 @@ function togglePause() {
     gameState = STATE.PLAYING;
     pauseScreen.classList.add("hidden");
   }
+}
+
+function returnToMainMenu() {
+  stopAllCutscenes();
+  gameState = STATE.START;
+  pauseScreen.classList.add("hidden");
+  miniEventScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
+  hudOverlay.classList.add("hidden");
+  startScreen.classList.remove("hidden");
 }
 
 function grantEscape(msg) {
