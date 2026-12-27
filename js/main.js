@@ -34,9 +34,7 @@ document.getElementById("bribeRefuseBtn").addEventListener("click", triggerGameO
 
 document.querySelectorAll(".excuse-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (gameState !== STATE.MINI_EVENT || escapeMode !== "excuse") return;
-    if (Number(btn.getAttribute("data-idx")) === winningExcuseIdx) grantEscape(currentEscapeWinMsg);
-    else triggerGameOver();
+    selectEscapeChallengeAnswer(Number(btn.getAttribute("data-idx")));
   });
 });
 
@@ -216,6 +214,7 @@ document.getElementById("customImageInput").addEventListener("change", (e) => {
   }
 });
 
+initializePhotoCustomizer();
 chaserRegistry.forEach(preloadChaserEntry);
 updateAllChaserPreviews();
 renderRosterList();

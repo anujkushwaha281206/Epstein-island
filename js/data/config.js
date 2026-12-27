@@ -64,6 +64,7 @@ const ABSURD_EXCUSES = [
 
 let chaserDisplayMode = "face";
 let activeChaserIndex = 0;
+let runnerPhoto = null;
 
 const chaserRegistry = CHASER_IMAGES.map((entry, idx) => ({
   id: idx,
@@ -74,6 +75,7 @@ const chaserRegistry = CHASER_IMAGES.map((entry, idx) => ({
   voice: entry.voice || null,
   abilities: Array.isArray(entry.abilities) ? entry.abilities.slice(0, 5) : [],
   ultimate: entry.ultimate || null,
+  trueUltimate: entry.trueUltimate || null,
   cutsceneVariants: Array.isArray(entry.cutsceneVariants)
     ? entry.cutsceneVariants.filter((variant) => variant && typeof variant.id === "string" && typeof variant.label === "string")
     : [],

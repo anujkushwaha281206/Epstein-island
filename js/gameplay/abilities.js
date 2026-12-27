@@ -3,6 +3,28 @@
 /*********************************************************************
  * 8. ABILITY OVERLAYER
  *********************************************************************/
+const JEFFREY_CAMEO_PROFILES = {
+  Hawking: { castType: "blackhole_cast" },
+  Trump: { castType: "tariff_cast" },
+  "Bill Gates": { castType: "bill_update_cast" },
+  "Prince Andrew": { castType: "motorcade_cast" }
+};
+
+function startJeffreyCameoAttack(name, lane, duration = 2.5) {
+  const profile = JEFFREY_CAMEO_PROFILES[name];
+  if (!profile || !chaserRegistry.some((entry) => entry.name === name)) return false;
+  jeffreyEffects.cameo = {
+    name,
+    lane,
+    targetLane: lane,
+    castType: profile.castType,
+    timer: 0,
+    duration,
+    entranceDuration: 0.55
+  };
+  return true;
+}
+
 function pickNextAbility() {
   const active = getActiveChaser();
   if (!active || !Array.isArray(active.abilities) || active.abilities.length === 0) {
@@ -10,10 +32,18 @@ function pickNextAbility() {
     return;
   }
   const previousId = pickNextAbility.lastAbilityId || null;
-  const choices = active.abilities.filter((ability) => ability && ability.id !== previousId);
+  const choices = active.abilities.filter((ability) => ability
+    && ability.id !== previousId
+    && (typeof ability.canUse !== "function" || ability.canUse()));
   const pool = choices.length > 0 ? choices : active.abilities;
-  const idx = Math.floor(Math.random() * pool.length);
-  nextAbility = pool[idx];
+  const eligiblePool = pool.filter((ability) => !ability.canUse || ability.canUse());
+  if (eligiblePool.length === 0) {
+    nextAbility = null;
+    abilityCooldown = Infinity;
+    return;
+  }
+  const idx = Math.floor(Math.random() * eligiblePool.length);
+  nextAbility = eligiblePool[idx];
   pickNextAbility.lastAbilityId = nextAbility && nextAbility.id ? nextAbility.id : null;
   const isBoss = active.name === "Hawking" || active.name === "Trump" || active.name === "Prince Andrew";
   const cdScale = isBoss ? Math.max(0.32, Math.pow(0.96, runTime / 8)) : 1.0;
@@ -40,6 +70,11 @@ function isAbilityEffectActive() {
     || princeAlibiPinTimer > 0
     || princeFlashRemaining > 0
     || princeAfterimageRemaining > 0
+    || jeffreyEffects.redactedRemaining > 0
+    || jeffreyEffects.islandRemaining > 0
+    || jeffreyEffects.cameo
+    || jeffreyEffects.jet
+    || jeffreyEffects.policeLunges.length > 0
     || vacuumCoins.length > 0
     || obstacles.some((obstacle) => obstacle.abilityEffect)
   );
@@ -74,9 +109,9 @@ function activateBillClippy() {
     "Clippy found an obstacle. Maybe don't click it?",
     "Need a hand? I can put a window in your way."
   ];
-  const laneCenters = [0.33, 0.5, 0.67];
+  const laneCenters = Array.from({ length: laneCount }, (_, lane) => (lane + 0.5) / laneCount);
   const popupTops = [39, 54, 69, 82];
-  const laneOrder = [0, 1, 2];
+  const laneOrder = Array.from({ length: laneCount }, (_, lane) => lane);
   for (let index = laneOrder.length - 1; index > 0; index--) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [laneOrder[index], laneOrder[swapIndex]] = [laneOrder[swapIndex], laneOrder[index]];
@@ -144,6 +179,46 @@ function activateBillTrafficAmbush() {
 function buildAbilityContext() {
   return {
     playerLane: player.lane,
+    laneCount,
+    summonRandomCameoAttack: (lane) => {
+      const cameos = ["Hawking", "Trump", "Bill Gates", "Prince Andrew"]
+        .filter((name) => chaserRegistry.some((entry) => entry.name === name));
+      if (cameos.length === 0) return;
+      const name = cameos[Math.floor(Math.random() * cameos.length)];
+      const attackLane = Number.isInteger(lane) && lane >= 0 && lane < laneCount ? lane : player.lane;
+      startJeffreyCameoAttack(name, attackLane, 2.5);
+      spawnJeffreyAttack([attackLane], "jeffreyCameoAttack", MAX_VIEW_Z - 420);
+    },
+    spawnRedactedBar: (lane, duration) => {
+      jeffreyEffects.redactedRemaining = duration || 1.2;
+      jeffreyEffects.redactedFolder = { lane, timer: 0, duration: 0.8 };
+    },
+    spawnIslandLane: (outerLane, duration) => {
+      if (laneCount !== 5) return;
+      const lane = outerLane === laneCount - 1 ? laneCount - 1 : 0;
+      if (lane === player.lane) return;
+      jeffreyEffects.islandLane = lane;
+      jeffreyEffects.islandRemaining = duration || 4.5;
+      showToast(`ISLAND LANE ${lane + 1} CLOSED!`);
+    },
+    triggerJetCrosswind: (dir) => {
+      const direction = dir < 0 ? -1 : 1;
+      jeffreyEffects.jet = { timer: 0, duration: 1.8, dir: direction };
+      const targetLane = player.lane + direction;
+      if (targetLane >= 0 && targetLane < laneCount
+        && !(jeffreyEffects.islandRemaining > 0 && targetLane === jeffreyEffects.islandLane)) {
+        player.lane = targetLane;
+        SoundFX.lane();
+      }
+    },
+    spawnNearMissPoliceLunge: (lane) => {
+      const nextLane = lane + 1 < laneCount ? lane + 1 : lane - 1;
+      [lane, nextLane].forEach((targetLane) => {
+        if (targetLane >= 0 && targetLane < laneCount) {
+          jeffreyEffects.policeLunges.push({ lane: targetLane, timer: 0, duration: 1.5 });
+        }
+      });
+    },
     lockPrinceLane: (lane, duration) => {
       princeRoyalLockLane = lane;
       princeRoyalLockTimer = duration || 4.0;
@@ -161,7 +236,7 @@ function buildAbilityContext() {
       showToast("PAPARAZZI FLASH! Lane arrows briefly disappear!");
     },
     spawnPrinceMotorcade: (startZ = MAX_VIEW_Z - 650) => {
-      for (let lane = 0; lane < 3; lane++) {
+      for (let lane = 0; lane < laneCount; lane++) {
         obstacles.push({
           type: "car",
           lane,
@@ -197,12 +272,15 @@ function buildAbilityContext() {
       SoundFX.turbo();
     },
     nudgePlayerToward: (targetLane) => {
-      if (targetLane > player.lane && player.lane < 2) player.lane++;
-      else if (targetLane < player.lane && player.lane > 0) player.lane--;
+      const nextLane = targetLane > player.lane ? player.lane + 1 : player.lane - 1;
+      if (nextLane >= 0 && nextLane < laneCount
+        && !(jeffreyEffects.islandRemaining > 0 && nextLane === jeffreyEffects.islandLane)) {
+        player.lane = nextLane;
+      }
       SoundFX.lane();
     },
     spawnBurst: (laneIdx, color, count) => {
-      const pt = project3D((laneIdx - 1) * LANE_WIDTH, 60, PLAYER_Z);
+      const pt = project3D(laneToWorldX(laneIdx), 60, PLAYER_Z);
       spawnParticles(pt.x, pt.y, color || "#a855f7", count || 18);
     },
     triggerScreenShake: (sec) => {
@@ -227,8 +305,8 @@ function buildAbilityContext() {
       }
       const lanes = Array.isArray(laneIdx) ? laneIdx : [laneIdx];
       if (lanes.includes(player.lane)) {
-        const fromPt = project3D((player.lane - 1) * LANE_WIDTH, 60, PLAYER_Z);
-        const toPt = project3D((player.lane - 1) * LANE_WIDTH, 55, guard.z);
+        const fromPt = project3D(laneToWorldX(player.lane), 60, PLAYER_Z);
+        const toPt = project3D(laneToWorldX(player.lane), 55, guard.z);
         for (let k = 0; k < 7; k++) {
           vacuumCoins.push({
             x0: fromPt.x + (Math.random() - 0.5) * 18,
@@ -272,10 +350,10 @@ function buildAbilityContext() {
       showToast(order.toast);
     },
     spawnFakeNewsWave: () => {
-      const realLane = Math.floor(Math.random() * 3);
+      const realLane = Math.floor(Math.random() * laneCount);
       const startZ = MAX_VIEW_Z - 140;
       const sharedColor = Math.random() < 0.5 ? "#eab308" : "#0284c7";
-      for (let l = 0; l < 3; l++) {
+      for (let l = 0; l < laneCount; l++) {
         obstacles.push({
           type: l === realLane ? "bus" : "fake_bus",
           lane: l,

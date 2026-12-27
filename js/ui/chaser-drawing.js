@@ -8,20 +8,22 @@ function drawChaserAvatar(targetCtx, cx, cy, size, entry, runPhase) {
   targetCtx.save();
   targetCtx.translate(cx, cy);
 
-  const useCustom = entry && entry.type !== "default" && entry.status === "ready" && entry.img;
-  if (useCustom) {
+  const avatarImage = entry && (entry.userPhoto || (
+    entry.type !== "default" && entry.status === "ready" ? entry.img : null
+  ));
+  if (avatarImage) {
     targetCtx.save();
     targetCtx.beginPath();
     targetCtx.arc(0, 0, size * 0.44, 0, Math.PI * 2);
     targetCtx.closePath();
     targetCtx.clip();
 
-    const iw = entry.img.width || 1;
-    const ih = entry.img.height || 1;
+    const iw = avatarImage.width || 1;
+    const ih = avatarImage.height || 1;
     const cropSize = Math.min(iw, ih);
     const sx = (iw - cropSize) * 0.5;
     const sy = Math.max(0, (ih - cropSize) * 0.15);
-    targetCtx.drawImage(entry.img, sx, sy, cropSize, cropSize, -size * 0.44, -size * 0.44, size * 0.88, size * 0.88);
+    targetCtx.drawImage(avatarImage, sx, sy, cropSize, cropSize, -size * 0.44, -size * 0.44, size * 0.88, size * 0.88);
     targetCtx.restore();
     targetCtx.restore();
     return;
@@ -95,6 +97,8 @@ function updateAllChaserPreviews() {
     drawChaserAvatar(pCtx, size / 2, size / 2 + 2, size * 0.88, active, 0);
   });
   updateCylindricalCarousel();
+  renderStartChaserOptions();
+  refreshPhotoCustomizerPreview();
 }
 
 function renderRosterList() {

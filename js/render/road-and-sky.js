@@ -303,8 +303,8 @@ function drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt) {
   const textureOffset = roadScroll % textureSpacing;
   for (let z = MAX_VIEW_Z - textureOffset, row = 0; z > -80; z -= textureSpacing, row++) {
     const fade = Math.min(0.065, project3D(0, 0, z).scale * 0.08);
-    for (let lane = 0; lane < 3; lane++) {
-      const laneX = (lane - 1) * LANE_WIDTH;
+    for (let lane = 0; lane < laneCount; lane++) {
+      const laneX = laneToWorldX(lane);
       const sideOffset = ((row * 19 + lane * 31) % 43) - 21;
       const point = project3D(laneX + sideOffset, 0, z);
       const length = (10 + (row % 4) * 5) * point.scale;
@@ -344,7 +344,7 @@ function drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt) {
   const dashLen = 68;
   const offset = roadScroll % dashSpacing;
   if (!(typeof princeFlashRemaining !== "undefined" && princeFlashRemaining > 0)) {
-    [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5].forEach((lineX) => {
+    Array.from({ length: laneCount - 1 }, (_, index) => (index + 0.5 - laneCenterIndex()) * LANE_WIDTH).forEach((lineX) => {
       for (let z = MAX_VIEW_Z - offset; z > -80; z -= dashSpacing) {
         const p1 = project3D(lineX - 5, 0, z);
         const p2 = project3D(lineX + 5, 0, z);
@@ -368,6 +368,102 @@ function drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt) {
         ctx.fill();
       }
     });
+  }
+}
+
+function drawJeffreyRoadEffects() {
+  if (jeffreyEffects.islandRemaining > 0 && jeffreyEffects.islandLane >= 0) {
+    const lane = jeffreyEffects.islandLane;
+    const halfLane = LANE_WIDTH * 0.48;
+    const farLeft = project3D(laneToWorldX(lane) - halfLane, 0, MAX_VIEW_Z);
+    const farRight = project3D(laneToWorldX(lane) + halfLane, 0, MAX_VIEW_Z);
+    const nearLeft = project3D(laneToWorldX(lane) - halfLane, 0, -80);
+    const nearRight = project3D(laneToWorldX(lane) + halfLane, 0, -80);
+    ctx.fillStyle = "#0e7490";
+    ctx.beginPath();
+    ctx.moveTo(farLeft.x, farLeft.y);
+    ctx.lineTo(farRight.x, farRight.y);
+    ctx.lineTo(nearRight.x, nearRight.y);
+    ctx.lineTo(nearLeft.x, nearLeft.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(153, 246, 228, 0.72)";
+    ctx.lineWidth = 2;
+    for (let z = MAX_VIEW_Z - roadScroll % 170; z > -80; z -= 170) {
+      const left = project3D(laneToWorldX(lane) - halfLane * 0.72, 0, z);
+      const right = project3D(laneToWorldX(lane) + halfLane * 0.72, 0, z - 55);
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.stroke();
+    }
+
+    const sandLeft = project3D(laneToWorldX(lane) - halfLane, 0, 620);
+    const sandRight = project3D(laneToWorldX(lane) + halfLane, 0, 620);
+    ctx.strokeStyle = "#f5d08a";
+    ctx.lineWidth = Math.max(2, 14 * sandLeft.scale);
+    ctx.beginPath();
+    ctx.moveTo(sandLeft.x, sandLeft.y);
+    ctx.lineTo(sandRight.x, sandRight.y);
+    ctx.stroke();
+
+    const palm = project3D(laneToWorldX(lane), 0, 1080);
+    const palmScale = Math.max(0.35, palm.scale);
+    ctx.save();
+    ctx.translate(palm.x, palm.y);
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 5 * palmScale;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-5 * palmScale, -24 * palmScale, 2 * palmScale, -50 * palmScale);
+    ctx.stroke();
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 4 * palmScale;
+    for (let frond = 0; frond < 5; frond++) {
+      const angle = -Math.PI * 0.95 + frond * Math.PI * 0.31 + Math.sin(runTime * 2.6) * 0.09;
+      ctx.beginPath();
+      ctx.moveTo(2 * palmScale, -48 * palmScale);
+      ctx.quadraticCurveTo(
+        Math.cos(angle) * 23 * palmScale,
+        -48 * palmScale + Math.sin(angle) * 12 * palmScale,
+        Math.cos(angle) * 34 * palmScale,
+        -48 * palmScale + Math.sin(angle) * 22 * palmScale
+      );
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(0, -50 * palmScale, 4 * palmScale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const buoy = project3D(laneToWorldX(lane), 22, 520);
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.arc(buoy.x, buoy.y, Math.max(3, 8 * buoy.scale), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(buoy.x - 5 * buoy.scale, buoy.y - 2 * buoy.scale, 10 * buoy.scale, 3 * buoy.scale);
+  }
+
+  if (jeffreyEffects.expansionFlashRemaining > 0) {
+    const alpha = Math.min(1, jeffreyEffects.expansionFlashRemaining / 0.8);
+    ctx.save();
+    ctx.strokeStyle = `rgba(250, 204, 21, ${alpha})`;
+    ctx.shadowColor = "#facc15";
+    ctx.shadowBlur = 14 * alpha;
+    ctx.lineWidth = 3 + 4 * alpha;
+    for (let index = 0; index < laneCount - 1; index++) {
+      const worldX = (index + 0.5 - laneCenterIndex()) * LANE_WIDTH;
+      const far = project3D(worldX, 0, MAX_VIEW_Z);
+      const near = project3D(worldX, 0, -80);
+      ctx.beginPath();
+      ctx.moveTo(far.x, far.y);
+      ctx.lineTo(near.x, near.y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 }
 
@@ -489,7 +585,7 @@ function drawSkyAndRoad() {
   drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt);
 
   const drawLaneHighlight = (laneIdx, color) => {
-    const lx = (laneIdx - 1) * LANE_WIDTH;
+    const lx = laneToWorldX(laneIdx);
     const l1 = project3D(lx - LANE_WIDTH * 0.48, 0, -40);
     const r1 = project3D(lx + LANE_WIDTH * 0.48, 0, -40);
     const l2 = project3D(lx - LANE_WIDTH * 0.48, 0, MAX_VIEW_Z);
@@ -504,6 +600,13 @@ function drawSkyAndRoad() {
     ctx.fill();
   };
 
+  drawJeffreyRoadEffects();
+  if (ultActive && active && active.name === "Jeffrey" && !jeffreyTrueUltRunning && ultStage === 0) {
+    jeffreyEffects.ultLaserLanes.forEach((lane) => {
+      drawLaneHighlight(lane, `rgba(248, 113, 113, ${0.2 + Math.abs(Math.sin(runTime * 12 + lane)) * 0.22})`);
+    });
+  }
+
   if (isBillUlt && ultStage === 1) {
     obstacles.filter((obstacle) => obstacle.billStyle === "end_task" && obstacle.z > PLAYER_Z + 90)
       .forEach((obstacle) => {
@@ -514,7 +617,7 @@ function drawSkyAndRoad() {
 
   if (redCarpetTimer > 0 && redCarpetLane >= 0) {
     drawLaneHighlight(redCarpetLane, `rgba(220, 38, 38, ${0.34 + Math.sin(runTime * 10) * 0.08})`);
-    const lx = (redCarpetLane - 1) * LANE_WIDTH;
+    const lx = laneToWorldX(redCarpetLane);
     for (let z = MAX_VIEW_Z - (roadScroll % 180); z > -60; z -= 180) {
       const pL = project3D(lx - LANE_WIDTH * 0.42, 0, z);
       const pR = project3D(lx + LANE_WIDTH * 0.42, 0, z);
@@ -536,7 +639,7 @@ function drawSkyAndRoad() {
   if (isTrumpUlt && ultStage >= 2) {
     // 1. Draw the 3 clean Naval Destroyer Ships holding at ultShipZ
     [0, 1, 2].forEach((shipLane) => {
-      const sx = (shipLane - 1) * LANE_WIDTH;
+      const sx = laneToWorldX(shipLane);
       const bob = Math.sin(runTime * 4 + shipLane * 1.4) * 3;
       const sP = project3D(sx, 8 + bob, ultShipZ);
       const ss = Math.max(0.32, Math.min(1.18, sP.scale * 1.12));
@@ -698,7 +801,7 @@ function drawSkyAndRoad() {
     // 3. Draw Blue (Ship) and Red (Helicopter) pinpoint hit markers & incoming missiles
     ultShipMarkers.forEach((m) => {
       const pRatio = Math.min(1, m.timer / m.dur);
-      const targetPt = project3D((m.lane - 1) * LANE_WIDTH, 2, m.z);
+      const targetPt = project3D(laneToWorldX(m.lane), 2, m.z);
       const rOuter = (34 + Math.sin(runTime * 20) * 3 - pRatio * 8) * Math.max(0.65, targetPt.scale);
       const rInner = Math.max(4, pRatio * rOuter);
       const isShip = m.kind === "ship";
@@ -725,7 +828,7 @@ function drawSkyAndRoad() {
       // Trace the missile's path so the marked lane and incoming attack stay readable.
       let startX, startY;
       if (isShip) {
-        const sPt = project3D((m.fromLane - 1) * LANE_WIDTH, 60, m.fromZ);
+        const sPt = project3D(laneToWorldX(m.fromLane), 60, m.fromZ);
         startX = sPt.x;
         startY = sPt.y;
       } else {
@@ -812,7 +915,7 @@ function drawSkyAndRoad() {
   }
   if (typeof princeRoyalLockLane !== "undefined" && princeRoyalLockLane >= 0 && princeRoyalLockTimer > 0) {
     drawLaneHighlight(princeRoyalLockLane, `rgba(153, 27, 27, ${0.34 + Math.abs(Math.sin(runTime * 9)) * 0.2})`);
-    const lx = (princeRoyalLockLane - 1) * LANE_WIDTH;
+    const lx = laneToWorldX(princeRoyalLockLane);
     for (let zOffset of [-40, 420]) {
       const leftPost = project3D(lx - LANE_WIDTH * 0.42, 50, zOffset);
       const rightPost = project3D(lx + LANE_WIDTH * 0.42, 50, zOffset);
@@ -838,8 +941,8 @@ function drawSkyAndRoad() {
     }
   }
   if (typeof princeAlibiPinLane !== "undefined" && princeAlibiPinLane >= 0 && princeAlibiPinTimer > 0) {
-    const pin = project3D((princeAlibiPinLane - 1) * LANE_WIDTH, 20, PLAYER_Z + 40);
-    const waist = project3D((player.visualLane - 1) * LANE_WIDTH, 85, PLAYER_Z);
+    const pin = project3D(laneToWorldX(princeAlibiPinLane), 20, PLAYER_Z + 40);
+    const waist = project3D(laneToWorldX(player.visualLane), 85, PLAYER_Z);
     ctx.save();
     ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
     ctx.lineWidth = 2.5;
@@ -858,7 +961,7 @@ function drawSkyAndRoad() {
 
   if (!ultActive && (turboState === "charging" || turboState === "firing")) {
     const isFiring = turboState === "firing";
-    const lx = (turboLane - 1) * LANE_WIDTH;
+    const lx = laneToWorldX(turboLane);
     const l1 = project3D(lx - LANE_WIDTH * 0.48, 0, -40);
     const r1 = project3D(lx + LANE_WIDTH * 0.48, 0, -40);
     const l2 = project3D(lx - LANE_WIDTH * 0.48, 0, MAX_VIEW_Z);
@@ -873,7 +976,7 @@ function drawSkyAndRoad() {
   }
 
   if (ultActive && ultStage === 4 && ultBlastLane >= 0) {
-    const lx = (ultBlastLane - 1) * LANE_WIDTH;
+    const lx = laneToWorldX(ultBlastLane);
     const isFiring = ultBlastProgress > 0.65;
     drawLaneHighlight(ultBlastLane, isFiring ? "rgba(56, 189, 248, 0.52)" : "rgba(239, 68, 68, 0.34)");
 

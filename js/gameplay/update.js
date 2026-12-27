@@ -13,7 +13,8 @@ function chooseUltimateTargetLane() {
     ultTargetHistory = ultLastTargetLane >= 0 ? [ultLastTargetLane] : [];
   }
 
-  const availableLanes = [0, 1, 2].filter((lane) => !ultTargetHistory.includes(lane));
+  const availableLanes = Array.from({ length: laneCount }, (_, lane) => lane)
+    .filter((lane) => !ultTargetHistory.includes(lane));
   const targetLane = availableLanes.includes(player.lane)
     ? player.lane
     : availableLanes[Math.floor(Math.random() * availableLanes.length)];
@@ -23,7 +24,7 @@ function chooseUltimateTargetLane() {
 }
 
 function shatterHawkingObstacle(obstacle) {
-  const point = project3D((obstacle.lane - 1) * LANE_WIDTH, 48, obstacle.z + obstacle.depth * 0.5);
+  const point = project3D(laneToWorldX(obstacle.lane), 48, obstacle.z + obstacle.depth * 0.5);
   const color = obstacle.type === "black_hole"
     ? "#c084fc"
     : obstacle.type === "barrier"
@@ -62,7 +63,7 @@ function updateGuardAI(dt) {
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       if (o.lane === turboLane && o.z < guard.z + 90 && o.z + o.depth > guard.z - 20) {
-        const pt = project3D((o.lane - 1) * LANE_WIDTH, 50, o.z);
+        const pt = project3D(laneToWorldX(o.lane), 50, o.z);
         spawnParticles(pt.x, pt.y, "#38bdf8", 12);
         obstacles.splice(i, 1);
       }
@@ -87,8 +88,13 @@ function updateGuardAI(dt) {
       VoiceFX.play(ab.id, ab.voiceLine || ab.announce, () => {
         waitingForVoice = false;
         if (gameState !== STATE.PLAYING) return;
-        if (typeof ab.onStart === "function") ab.onStart(buildAbilityContext());
-        else pickNextAbility();
+        if (typeof ab.onStart === "function") {
+          ab.onStart(buildAbilityContext());
+          if (active.name === "Jeffrey") {
+            abilitiesUsedCount++;
+            if (abilitiesUsedCount === 2) expandHighwayToFiveLanes();
+          }
+        } else pickNextAbility();
       }, 12000);
     }
   }
@@ -124,7 +130,8 @@ function updateGuardAI(dt) {
 
   if (turboState === "idle") {
     if (mustDodgeSolid) {
-      const candidates = [0, 1, 2].filter((l) => l !== guard.lane && !isLaneBlockedForGuard(l, guard.z - 20, guard.z + lookAhead + 90));
+      const candidates = Array.from({ length: laneCount }, (_, lane) => lane)
+        .filter((l) => l !== guard.lane && !isLaneBlockedForGuard(l, guard.z - 20, guard.z + lookAhead + 90));
       if (candidates.length > 0) {
         candidates.sort((a, b) => Math.abs(a - player.lane) - Math.abs(b - player.lane));
         guard.lane = candidates[0];
@@ -264,7 +271,7 @@ function updateBillEffects(dt) {
 }
 
 function spawnBillCorruptionWave() {
-  const laneIndices = [0, 1, 2];
+  const laneIndices = Array.from({ length: laneCount }, (_, lane) => lane);
   const featureOptions = {
     bus: ["windshield", "left-headlight", "right-headlight", "front-grille"],
     car: ["windshield", "left-headlight", "right-headlight", "license-plate"],
@@ -310,7 +317,7 @@ function spawnBillCorruptionWave() {
 }
 
 function spawnBillTrafficAmbushWave() {
-  const laneOrder = [0, 1, 2];
+  const laneOrder = Array.from({ length: laneCount }, (_, lane) => lane);
   for (let index = laneOrder.length - 1; index > 0; index--) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [laneOrder[index], laneOrder[swapIndex]] = [laneOrder[swapIndex], laneOrder[index]];
@@ -347,7 +354,7 @@ function spawnBillTrafficAmbushWave() {
 }
 
 function spawnBillUltimatePattern(style) {
-  const lanes = [0, 1, 2];
+  const lanes = Array.from({ length: laneCount }, (_, lane) => lane);
   const startZ = MAX_VIEW_Z - 460;
   billEffects.ultimateThrowRemaining = 0.7;
   if (style === "end_task") {
@@ -457,6 +464,44 @@ function spawnBillUltimatePattern(style) {
   });
 }
 
+function updateJeffreyEffects(dt) {
+  jeffreyEffects.expansionFlashRemaining = Math.max(0, jeffreyEffects.expansionFlashRemaining - dt);
+  jeffreyEffects.redactedRemaining = Math.max(0, jeffreyEffects.redactedRemaining - dt);
+  if (jeffreyEffects.redactedFolder) jeffreyEffects.redactedFolder.timer += dt;
+  if (jeffreyEffects.redactedRemaining === 0) jeffreyEffects.redactedFolder = null;
+  if (jeffreyEffects.cameo) {
+    jeffreyEffects.cameo.timer += dt;
+    if (jeffreyEffects.cameo.timer >= jeffreyEffects.cameo.duration) jeffreyEffects.cameo = null;
+  }
+  if (jeffreyEffects.islandRemaining > 0) {
+    jeffreyEffects.islandRemaining = Math.max(0, jeffreyEffects.islandRemaining - dt);
+    if (jeffreyEffects.islandRemaining === 0) jeffreyEffects.islandLane = -1;
+  }
+  if (jeffreyEffects.jet) {
+    jeffreyEffects.jet.timer += dt;
+    if (jeffreyEffects.jet.timer >= jeffreyEffects.jet.duration) jeffreyEffects.jet = null;
+  }
+  for (let index = jeffreyEffects.policeLunges.length - 1; index >= 0; index--) {
+    const lunge = jeffreyEffects.policeLunges[index];
+    lunge.timer += dt;
+    if (lunge.timer >= lunge.duration) jeffreyEffects.policeLunges.splice(index, 1);
+  }
+  jeffreyEffects.ultBannerRemaining = Math.max(0, jeffreyEffects.ultBannerRemaining - dt);
+  jeffreyEffects.ultOutroRemaining = Math.max(0, jeffreyEffects.ultOutroRemaining - dt);
+}
+
+function spawnJeffreyAttack(lanes, tag, startZ) {
+  lanes.forEach((lane) => obstacles.push({
+    type: "barrier",
+    lane,
+    z: startZ,
+    depth: 28,
+    color: "#facc15",
+    abilityEffect: true,
+    [tag]: true
+  }));
+}
+
 function update(dt) {
   if (gameState === STATE.PLAYING && updateBillEffects(dt)) {
     updateHUD();
@@ -487,6 +532,7 @@ function update(dt) {
 
   runTime += dt;
   const active = getActiveChaser();
+  updateJeffreyEffects(dt);
   if (devHacks.infiniteCoins) {
     coins = 9999;
     markDevCheatUsed();
@@ -499,7 +545,7 @@ function update(dt) {
         execOrderTick = 0.9;
         if (coins > 0) {
           coins--;
-          const pt = project3D((player.visualLane - 1) * LANE_WIDTH, 75, PLAYER_Z);
+          const pt = project3D(laneToWorldX(player.visualLane), 75, PLAYER_Z);
           spawnFloatingText(pt.x, pt.y - 30, "-1", "#f87171");
         }
       }
@@ -523,7 +569,7 @@ function update(dt) {
   princeAfterimageRemaining = Math.max(0, princeAfterimageRemaining - dt);
 
   if (active && active.ultimate) {
-    const chargeTime = active.ultimate.chargeTime || 90;
+    const chargeTime = getActiveUltimateChargeTime(active);
     if (!ultActive) {
       if (!isAbilityEffectActive()) {
         ultCharge += dt;
@@ -531,7 +577,87 @@ function update(dt) {
       }
     } else {
       ultTimer += dt;
-      if (active.name === "Bill Gates") {
+      if (active.name === "Jeffrey") {
+        if (jeffreyTrueUltRunning) {
+          ultTimeScale = 1;
+          ultStage = 3;
+          jeffreyEffects.ultAttackTimer -= dt;
+          if (jeffreyEffects.ultAttackTimer <= 0) {
+            obstacles = obstacles.filter((obstacle) => !obstacle.jeffreyRush);
+            jeffreyEffects.ultSafeLane = Math.floor(Math.random() * laneCount);
+            jeffreyEffects.ultWaveIndex++;
+            const attackedLanes = Array.from({ length: laneCount }, (_, lane) => lane)
+              .filter((lane) => lane !== jeffreyEffects.ultSafeLane);
+            spawnJeffreyAttack(attackedLanes, "jeffreyRush", MAX_VIEW_Z - 280);
+            jeffreyEffects.ultAttackTimer = 4.2;
+            screenShakeTimer = Math.max(screenShakeTimer, 0.16);
+          }
+          if (ultTimer >= 22) {
+            ultActive = false;
+            ultStage = 0;
+            ultTimeScale = 1;
+            ultCharge = 0;
+            jeffreyTrueUltArmed = false;
+            jeffreyTrueUltRunning = false;
+            jeffreyEffects.ultSafeLane = -1;
+            obstacles = obstacles.filter((obstacle) => !obstacle.jeffreyRush);
+            jeffreyEffects.ultOutroRemaining = 1.8;
+            score += 500;
+            coins += 20;
+            SoundFX.escape();
+            showToast("CROSSOVER SURVIVOR! +500 Score & +20 Coins!");
+          }
+        } else if (ultTimer < 5) {
+          ultTimeScale = 1;
+          ultStage = 0;
+          if (jeffreyEffects.ultLaserLanes.length === 0) {
+            jeffreyEffects.ultLaserLanes = Array.from({ length: laneCount }, (_, lane) => lane)
+              .sort(() => Math.random() - 0.5)
+              .slice(0, 3);
+          }
+          jeffreyEffects.ultLaserTimer -= dt;
+          if (jeffreyEffects.ultLaserTimer <= 0) {
+            spawnJeffreyAttack(jeffreyEffects.ultLaserLanes, "jeffreyLaser", MAX_VIEW_Z - 440);
+            jeffreyEffects.ultLaserTimer = 1.7;
+          }
+        } else if (ultTimer < 17) {
+          ultTimeScale = 1;
+          ultStage = 1;
+          const relayIndex = Math.min(3, Math.floor((ultTimer - 5) / 3));
+          if (relayIndex !== jeffreyEffects.ultRelayIndex) {
+            jeffreyEffects.ultRelayIndex = relayIndex;
+            const relayName = ["Hawking", "Trump", "Bill Gates", "Prince Andrew"][relayIndex];
+            const relayLane = Math.floor(Math.random() * laneCount);
+            startJeffreyCameoAttack(relayName, relayLane, 3);
+            showToast(`${relayName.toUpperCase()} ROLL-CALL ATTACK!`);
+          }
+          jeffreyEffects.ultAttackTimer -= dt;
+          if (jeffreyEffects.ultAttackTimer <= 0) {
+            const attackLane = jeffreyEffects.cameo
+              ? jeffreyEffects.cameo.targetLane
+              : Math.floor(Math.random() * laneCount);
+            spawnJeffreyAttack([attackLane], "jeffreyRelayAttack", MAX_VIEW_Z - 420);
+            jeffreyEffects.ultAttackTimer = 1.15;
+          }
+        } else if (ultTimer < 20) {
+          ultTimeScale = 1;
+          if (ultStage < 2) {
+            ultStage = 2;
+            jeffreyEffects.ultBannerRemaining = 3;
+            showToast("TRUE ULT UNLOCKING...");
+          }
+        } else {
+          ultActive = false;
+          ultStage = 0;
+          ultCharge = 0;
+          jeffreyTrueUltArmed = true;
+          jeffreyTrueUltRunning = false;
+          jeffreyEffects.ultSafeLane = -1;
+          obstacles = obstacles.filter((obstacle) => !obstacle.jeffreyLaser && !obstacle.jeffreyRelayAttack);
+          SoundFX.escape();
+          showToast("TRUE ULT UNLOCKED! Charge for 120s.");
+        }
+      } else if (active.name === "Bill Gates") {
         const ultimateDuration = active.ultimate.duration || 24;
         ultTimeScale = 1.0;
         ultBlastLane = -1;
@@ -622,7 +748,7 @@ function update(dt) {
               buildAbilityContext().taxPlayerIfInLane([ultDashLane], taxAmt);
               if (gameState !== STATE.PLAYING) return;
             }
-            const choices = [0, 1, 2].filter((l) => l !== ultDashLane);
+            const choices = Array.from({ length: laneCount }, (_, lane) => lane).filter((l) => l !== ultDashLane);
             // Bias toward player's lane for skill-based dodging
             ultDashLane = (player.lane !== ultDashLane && Math.random() < 0.72)
               ? player.lane
@@ -708,7 +834,7 @@ function update(dt) {
             const m = ultShipMarkers[i];
             m.timer += dt;
             if (m.timer >= m.dur) {
-              const hitPt = project3D((m.lane - 1) * LANE_WIDTH, 20, m.z);
+              const hitPt = project3D(laneToWorldX(m.lane), 20, m.z);
               spawnParticles(hitPt.x, hitPt.y, m.color, 18);
               screenShakeTimer = 0.25;
               if (!devHacks.godMode && Math.abs(player.visualLane - m.lane) < 0.42 && player.invulnTimer <= 0 && boostTimer <= 0) {
@@ -750,7 +876,7 @@ function update(dt) {
           ultTimeScale = 1.12;
           if (Math.floor(ultTimer * 2) !== ultBlastIndex) {
             ultBlastIndex = Math.floor(ultTimer * 2);
-            const lane = Math.floor(Math.random() * 3);
+            const lane = Math.floor(Math.random() * laneCount);
             obstacles.push({ type: "barrier", lane, z: MAX_VIEW_Z - 260, depth: 42, color: "#f97316", princePizzaBox: true });
             obstacles.push(
               { type: "barrier", lane: 0, z: MAX_VIEW_Z - 520, depth: 35, color: "#64748b", princeFootman: true, princeDirection: 1 },
@@ -764,7 +890,7 @@ function update(dt) {
           princeAfterimageRemaining = 1.5;
           if (Math.floor(ultTimer * 1.2) !== ultBlastIndex) {
             ultBlastIndex = Math.floor(ultTimer * 1.2);
-            const lane = Math.floor(Math.random() * 3);
+            const lane = Math.floor(Math.random() * laneCount);
             obstacles.push({
               type: "car",
               lane,
@@ -913,8 +1039,9 @@ function update(dt) {
     const isTrumpUltAll = active && active.name === "Trump" && ultActive;
     const isBillUlt = active && active.name === "Bill Gates" && ultActive;
     const isPrinceUlt = active && active.name === "Prince Andrew" && ultActive;
+    const isJeffreyUlt = active && active.name === "Jeffrey" && ultActive;
     const isBillCorruption = active && active.name === "Bill Gates" && billEffects.corruptionRemaining > 0;
-    if (!isTrumpUltAll && !isBillUlt && !isPrinceUlt && !isBillCorruption) spawnObstaclePattern();
+    if (!isTrumpUltAll && !isBillUlt && !isPrinceUlt && !isJeffreyUlt && !isBillCorruption) spawnObstaclePattern();
     spawnTimer = isBoss
       ? Math.max(0.32, 1.6 * Math.pow(0.95, runTime / 5))
       : Math.max(0.85, 1.65 - runTime * 0.01);
@@ -931,7 +1058,7 @@ function update(dt) {
       if (o.princeDirection === undefined) o.princeDirection = Math.random() < 0.5 ? -1 : 1;
       o.lane += o.princeDirection * dt * 0.8;
       if (o.lane <= 0) { o.lane = 0; o.princeDirection = 1; }
-      if (o.lane >= 2) { o.lane = 2; o.princeDirection = -1; }
+      if (o.lane >= laneCount - 1) { o.lane = laneCount - 1; o.princeDirection = -1; }
     }
     if (o.billMeteorImpactTimer > 0) {
       o.billMeteorImpactTimer = Math.max(0, o.billMeteorImpactTimer - dt);
@@ -943,7 +1070,7 @@ function update(dt) {
         const isMeteoroid = o.billStyle === "meteoroid";
         meteorJustLanded = isMeteoroid;
         const landing = project3D(
-          (o.lane - 1) * LANE_WIDTH,
+          laneToWorldX(o.lane),
           isMeteoroid ? 0 : 24,
           o.z + (isMeteoroid ? 0 : o.depth * 0.5)
         );
@@ -985,7 +1112,7 @@ function update(dt) {
       o.waveTriggered = true;
       billEffects.ultimateShockwaveRemaining = 0.72;
       billEffects.ultimateShockwaveLane = o.lane;
-      const impact = project3D((o.lane - 1) * LANE_WIDTH, 20, PLAYER_Z + 90);
+      const impact = project3D(laneToWorldX(o.lane), 20, PLAYER_Z + 90);
       spawnParticles(impact.x, impact.y, "#fb7185", 14);
       screenShakeTimer = Math.max(screenShakeTimer, 0.22);
       showToast("TASK MANAGER IMPACT! Dodge the shockwave!");
@@ -1002,7 +1129,7 @@ function update(dt) {
 
       if (!devHacks.godMode && player.invulnTimer <= 0 && boostTimer <= 0) {
         if (o.type === "fake_bus") {
-          const pt = project3D((o.lane - 1) * LANE_WIDTH, 70, o.z);
+          const pt = project3D(laneToWorldX(o.lane), 70, o.z);
           spawnParticles(pt.x, pt.y, "#38bdf8", 16);
           SoundFX.coin();
           obstacles.splice(i, 1);
@@ -1038,7 +1165,7 @@ function update(dt) {
 
     if (!c.collected && Math.abs(c.z - PLAYER_Z) < 65 && Math.abs(player.visualLane - c.lane) < 0.58) {
       c.collected = true; coins++; score += 25; SoundFX.coin();
-      const pt = project3D((c.lane - 1) * LANE_WIDTH, c.y, c.z);
+      const pt = project3D(laneToWorldX(c.lane), c.y, c.z);
       spawnParticles(pt.x, pt.y, "#facc15", 7);
     }
     if (c.collected || c.z < -80) coinItems.splice(i, 1);
@@ -1051,7 +1178,7 @@ function update(dt) {
       SoundFX.powerup();
       if (pw.type === "magnet") magnetTimer = 8.0;
       if (pw.type === "boost") boostTimer = 5.0;
-      const pt = project3D((pw.lane - 1) * LANE_WIDTH, 55, pw.z);
+      const pt = project3D(laneToWorldX(pw.lane), 55, pw.z);
       spawnParticles(pt.x, pt.y, pw.type === "magnet" ? "#f472b6" : "#22d3ee", 12);
       powerups.splice(i, 1);
       continue;

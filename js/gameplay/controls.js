@@ -12,13 +12,14 @@ function applyBillLaneInput(direction) {
       return;
     }
   }
-  if (direction < 0 && player.lane > 0) {
-    player.lane--;
-    SoundFX.lane();
-  } else if (direction > 0 && player.lane < 2) {
-    player.lane++;
-    SoundFX.lane();
+  const targetLane = player.lane + direction;
+  if (targetLane < 0 || targetLane >= laneCount) return;
+  if (jeffreyEffects.islandRemaining > 0 && targetLane === jeffreyEffects.islandLane) {
+    showToast("That island lane is temporarily closed!");
+    return;
   }
+  player.lane = targetLane;
+  SoundFX.lane();
 }
 
 function queueBillLaneInput(direction) {

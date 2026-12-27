@@ -85,6 +85,31 @@ function updateCylindricalCarousel() {
   });
 }
 
+function renderStartChaserOptions() {
+  const options = document.getElementById("startChaserOptions");
+  if (!options) return;
+  options.replaceChildren();
+  chaserRegistry.forEach((entry, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "start-chaser-option";
+    button.textContent = entry.name;
+    button.title = `Select ${entry.name}`;
+    button.setAttribute("aria-pressed", String(index === activeChaserIndex));
+    button.addEventListener("click", () => {
+      if (index === activeChaserIndex) return;
+      setActiveChaserIndex(index);
+      SoundFX.swap();
+      syncOutfitInputs();
+      updateAllChaserPreviews();
+      renderRosterList();
+      updateDebugDiagnostics();
+      showToast(`Chaser: ${entry.name}`);
+    });
+    options.appendChild(button);
+  });
+}
+
 function cycleChaser(dir = 1) {
   const step = dir < 0 ? -1 : 1;
   setActiveChaserIndex(activeChaserIndex + step, step);
@@ -150,6 +175,7 @@ function renderDebugCharacterPanel() {
   Object.keys(voiceProfile.audio || {}).forEach((key) => voiceKeys.add(key));
   abilities.forEach((ability) => { if (ability.id) voiceKeys.add(ability.id); });
   if (active.ultimate && active.ultimate.id) voiceKeys.add(active.ultimate.id);
+  if (active.trueUltimate && active.trueUltimate.id) voiceKeys.add(active.trueUltimate.id);
 
   const labels = {
     slowdown: "Slow down",
@@ -161,9 +187,11 @@ function renderDebugCharacterPanel() {
   voiceKeys.forEach((key) => {
     const ability = abilities.find((item) => item.id === key);
     const ultimate = active.ultimate && active.ultimate.id === key ? active.ultimate : null;
+    const trueUltimate = active.trueUltimate && active.trueUltimate.id === key ? active.trueUltimate : null;
     const fallback = (voiceProfile.lines && voiceProfile.lines[key])
       || (ability && (ability.voiceLine || ability.announce))
       || (ultimate && (ultimate.voiceLine || ultimate.announce))
+      || (trueUltimate && (trueUltimate.voiceLine || trueUltimate.announce))
       || (AUDIO_CONFIG[key] && AUDIO_CONFIG[key].text)
       || `Testing ${key.replace(/[_-]/g, " ")}`;
     const button = document.createElement("button");
@@ -195,7 +223,10 @@ function renderDebugCharacterPanel() {
 
   if (active.ultimate) {
     const ultimate = active.ultimate;
-    ultimateDetails.textContent = `Ultimate: ${ultimate.announce || ultimate.name || ultimate.id || "Registered"} · charge ${ultimate.chargeTime || 90}s`;
+    const trueUltimateText = active.trueUltimate
+      ? ` · True ultimate: ${active.trueUltimate.name} · charge ${active.trueUltimate.chargeTime || 120}s`
+      : "";
+    ultimateDetails.textContent = `Ultimate: ${ultimate.announce || ultimate.name || ultimate.id || "Registered"} · charge ${ultimate.chargeTime || 90}s${trueUltimateText}`;
   } else {
     ultimateDetails.textContent = "Ultimate: none registered.";
   }
@@ -242,7 +273,9 @@ function updateDebugTelemetry(force = false) {
   const powerState = castState.type
     ? `casting ${castState.type} (${Math.max(0, castState.duration - castState.timer).toFixed(1)}s)`
     : turboState !== "idle" ? `turbo ${turboState}` : "idle";
-  const ultimateState = ultActive ? `active · phase ${ultStage}` : `${Math.floor(ultCharge)}s / ${active.ultimate ? active.ultimate.chargeTime || 90 : "—"}s`;
+  const ultimateState = ultActive
+    ? `active · phase ${ultStage}`
+    : `${Math.floor(ultCharge)}s / ${active.ultimate ? getActiveUltimateChargeTime(active) : "—"}s`;
   const abilityWait = !abilityName
     ? ""
     : Number.isFinite(abilityCooldown)

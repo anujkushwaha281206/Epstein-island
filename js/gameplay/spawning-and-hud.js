@@ -49,7 +49,7 @@ function spawnFloatingText(x, y, text, color = "#f87171") {
 
 function spawnObstaclePattern() {
   const roll = Math.random();
-  const laneA = Math.floor(Math.random() * 3);
+  const laneA = Math.floor(Math.random() * laneCount);
   const startZ = MAX_VIEW_Z - 120;
 
   if (roll < 0.35) {
@@ -57,7 +57,7 @@ function spawnObstaclePattern() {
   } else if (roll < 0.62) {
     obstacles.push({ type: "car", lane: laneA, z: startZ, depth: 135, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] });
     if (Math.random() < 0.45) {
-      const laneB = (laneA + 1 + Math.floor(Math.random() * 2)) % 3;
+      const laneB = (laneA + 1 + Math.floor(Math.random() * (laneCount - 1))) % laneCount;
       obstacles.push({ type: Math.random() < 0.5 ? "barrier" : "gantry", lane: laneB, z: startZ, depth: 26 });
     }
   } else if (roll < 0.82) {
@@ -68,7 +68,8 @@ function spawnObstaclePattern() {
 
   if (Math.random() < 0.16) {
     const pwZ = startZ - 180;
-    const clearPwLanes = [0, 1, 2].filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < pwZ + 140 && o.z + o.depth > pwZ - 140));
+    const clearPwLanes = Array.from({ length: laneCount }, (_, laneIdx) => laneIdx)
+      .filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < pwZ + 140 && o.z + o.depth > pwZ - 140));
     if (clearPwLanes.length > 0) {
       powerups.push({ type: Math.random() < 0.5 ? "magnet" : "boost", lane: clearPwLanes[Math.floor(Math.random() * clearPwLanes.length)], z: pwZ });
     }
@@ -81,9 +82,9 @@ function spawnDevObstacle(type, lane) {
     showToast("Unsupported test obstacle.");
     return false;
   }
-  const laneIndex = Number.isInteger(lane) && lane >= 0 && lane <= 2
+  const laneIndex = Number.isInteger(lane) && lane >= 0 && lane < laneCount
     ? lane
-    : Math.floor(Math.random() * 3);
+    : Math.floor(Math.random() * laneCount);
   markDevCheatUsed();
   obstacles.push({
     type,
@@ -101,7 +102,8 @@ function spawnCoinLine() {
   const startZ = MAX_VIEW_Z - 260;
   const endZ = startZ + (count - 1) * 95;
   const pad = 110;
-  const clearLanes = [0, 1, 2].filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < endZ + pad && o.z + o.depth > startZ - pad));
+  const clearLanes = Array.from({ length: laneCount }, (_, laneIdx) => laneIdx)
+    .filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < endZ + pad && o.z + o.depth > startZ - pad));
   if (clearLanes.length === 0) return;
   const lane = clearLanes[Math.floor(Math.random() * clearLanes.length)];
   for (let i = 0; i < count; i++) coinItems.push({ lane, z: startZ + i * 95, y: 46, collected: false });
@@ -150,6 +152,12 @@ function updateHUD() {
   }
 
   const active = getActiveChaser();
+  if (active && active.name === "Jeffrey" && laneCount === 5) {
+    html = `<span class="badge" style="background:#a16207;color:#fef3c7;">5-LANE HIGHWAY</span>${html}`;
+  }
+  if (active && active.name === "Jeffrey" && jeffreyEffects.islandRemaining > 0) {
+    html = `<span class="badge" style="background:#0f766e;color:#ccfbf1;">ISLAND LANE ${jeffreyEffects.islandLane + 1} CLOSED</span>${html}`;
+  }
   const alertBanner = document.getElementById("abilityAlertBanner");
   const alertIcon = document.getElementById("abilityAlertIcon");
   const alertText = document.getElementById("abilityAlertText");
@@ -202,8 +210,9 @@ function updateHUD() {
   const ultIcon = document.getElementById("ultIcon");
   if (ultWrap && active && active.ultimate) {
     ultWrap.classList.remove("hidden");
-    if (ultIcon) ultIcon.textContent = active.ultimate.icon || "🌌";
-    const pct = ultActive ? 100 : Math.min(100, Math.floor((ultCharge / (active.ultimate.chargeTime || 90)) * 100));
+    const ultimate = getActiveUltimateConfig(active);
+    if (ultIcon) ultIcon.textContent = ultimate.icon || "🌌";
+    const pct = ultActive ? 100 : Math.min(100, Math.floor((ultCharge / getActiveUltimateChargeTime(active)) * 100));
     if (ultFill) ultFill.style.width = `${pct}%`;
     if (ultPct) ultPct.textContent = ultActive ? "ULT!" : `${pct}%`;
     if (ultActive && alertBanner && alertIcon && alertText) {
@@ -240,6 +249,24 @@ function updateHUD() {
         }
         else if (ultStage === 2) { alertIcon.textContent = "0️⃣"; alertText.textContent = "3/4 THE WATCHER: BINARY BARRAGE!"; alertBanner.style.borderColor = "#22c55e"; }
         else { alertIcon.textContent = "⌨️"; alertText.textContent = "4/4 CTRL / ALT / DEL KEYBOARD SLAM!"; alertBanner.style.borderColor = "#a855f7"; }
+      } else if (active.name === "Jeffrey") {
+        if (!jeffreyTrueUltRunning && ultTimer < 5) {
+          alertIcon.textContent = "🔒";
+          alertText.textContent = "SYNDICATE LASER LOCKDOWN!";
+          alertBanner.style.borderColor = "#facc15";
+        } else if (!jeffreyTrueUltRunning && ultTimer < 17) {
+          alertIcon.textContent = "📞";
+          alertText.textContent = `ROLL-CALL RELAY: ${jeffreyEffects.ultRelayIndex >= 0 ? ["HAWKING", "TRUMP", "BILL GATES", "PRINCE ANDREW"][jeffreyEffects.ultRelayIndex] : "INCOMING"}!`;
+          alertBanner.style.borderColor = "#facc15";
+        } else if (!jeffreyTrueUltRunning) {
+          alertIcon.textContent = "👑";
+          alertText.textContent = "TRUE ULT UNLOCKING...";
+          alertBanner.style.borderColor = "#facc15";
+        } else {
+          alertIcon.textContent = "👑";
+          alertText.textContent = `ALL-STAR TAKEOVER · SAFE LANE ${jeffreyEffects.ultSafeLane + 1}`;
+          alertBanner.style.borderColor = "#facc15";
+        }
       } else {
         if (ultTimer < 4.0) { alertIcon.textContent = "🌌"; alertText.textContent = "1/3 EVENT HORIZON!"; alertBanner.style.borderColor = "#c084fc"; }
         else if (ultTimer < 6.5) { alertIcon.textContent = "⏳"; alertText.textContent = "NEXT: TIME DILATION..."; alertBanner.style.borderColor = "#fbbf24"; }

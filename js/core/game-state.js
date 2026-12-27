@@ -28,7 +28,9 @@ function markDevCheatUsed() {
 
 const FOV = 520;
 const LANE_WIDTH = 155;
-const ROAD_HALF_WIDTH = LANE_WIDTH * 1.68;
+let laneCount = 3;
+let abilitiesUsedCount = 0;
+let ROAD_HALF_WIDTH = LANE_WIDTH * 1.68;
 const PLAYER_Z = 150;
 const GUARD_NORMAL_Z = 40;
 const GUARD_CLOSE_Z = 95;
@@ -58,6 +60,39 @@ function project3D(worldX, worldY, worldZ) {
   return { x, y, scale };
 }
 
+function laneCenterIndex() {
+  return (laneCount - 1) / 2;
+}
+
+function laneToWorldX(lane) {
+  return (lane - laneCenterIndex()) * LANE_WIDTH;
+}
+
+function setLaneCount(count) {
+  laneCount = count;
+  ROAD_HALF_WIDTH = LANE_WIDTH * (laneCount / 2 + 0.18);
+}
+
+function expandHighwayToFiveLanes() {
+  if (laneCount === 5) return;
+  const laneShift = 1;
+  setLaneCount(5);
+  player.lane += laneShift;
+  player.visualLane += laneShift;
+  guard.lane += laneShift;
+  guard.visualLane += laneShift;
+  if (typeof castState.targetLane === "number") castState.targetLane += laneShift;
+  else if (Array.isArray(castState.targetLane)) castState.targetLane = castState.targetLane.map((lane) => lane + laneShift);
+  turboLane += laneShift;
+  obstacles.forEach((obstacle) => { obstacle.lane += laneShift; });
+  coinItems.forEach((coin) => { coin.lane += laneShift; });
+  powerups.forEach((powerup) => { powerup.lane += laneShift; });
+  initScenery();
+  jeffreyEffects.expansionFlashRemaining = 1.6;
+  showToast("5-LANE EXPANSION ACTIVATED!");
+  SoundFX.escape();
+}
+
 /*********************************************************************
  * 7. GAME STATE VARIABLES & SCENERY
  *********************************************************************/
@@ -71,6 +106,8 @@ let runTime = 0;
 let escapeCount = 0;
 let escapeProgress = 38;
 let escapeMode = "bonk";
+let escapeChallengeSequence = null;
+let escapeChallengeStep = 0;
 let winningExcuseIdx = 0;
 let currentEscapeWinMsg = "The officer believed that? Escaped!";
 let currentBribeCost = 10;
@@ -139,6 +176,49 @@ let ultTargetHistory = [];
 let ultLastTargetLane = -1;
 let ultDashTimer = 0;
 let ultDashLane = 1;
+let jeffreyTrueUltArmed = false;
+let jeffreyTrueUltRunning = false;
+let jeffreyEffects = {
+  expansionFlashRemaining: 0,
+  cameo: null,
+  redactedRemaining: 0,
+  redactedFolder: null,
+  islandLane: -1,
+  islandRemaining: 0,
+  jet: null,
+  policeLunges: [],
+  ultLaserTimer: 0,
+  ultLaserLanes: [],
+  ultRelayIndex: -1,
+  ultAttackTimer: 0,
+  ultSafeLane: -1,
+  ultWaveIndex: 0,
+  ultBannerRemaining: 0,
+  ultOutroRemaining: 0
+};
+
+function resetJeffreyEffects() {
+  jeffreyTrueUltArmed = false;
+  jeffreyTrueUltRunning = false;
+  jeffreyEffects = {
+    expansionFlashRemaining: 0,
+    cameo: null,
+    redactedRemaining: 0,
+    redactedFolder: null,
+    islandLane: -1,
+    islandRemaining: 0,
+    jet: null,
+    policeLunges: [],
+    ultLaserTimer: 0,
+    ultLaserLanes: [],
+    ultRelayIndex: -1,
+    ultAttackTimer: 0,
+    ultSafeLane: -1,
+    ultWaveIndex: 0,
+    ultBannerRemaining: 0,
+    ultOutroRemaining: 0
+  };
+}
 
 const billEffects = {
   updateActive: false,
@@ -218,11 +298,13 @@ function startOfficerUltimateNow() {
   turboState = "idle";
   waitingForVoice = true;
   ultCharge = 0;
-  const ult = active.ultimate;
+  const trueUltimate = active.name === "Jeffrey" && jeffreyTrueUltArmed && active.trueUltimate;
+  const ult = trueUltimate || active.ultimate;
   showToast(ult.announce || "FINAL PHASE!");
   VoiceFX.play(ult.id, ult.voiceLine || ult.announce, () => {
     waitingForVoice = false;
     if (gameState !== STATE.PLAYING) return;
+    jeffreyTrueUltRunning = Boolean(trueUltimate);
     ultActive = true;
     ultTimer = 0;
     ultStage = 0;
@@ -245,6 +327,17 @@ function startOfficerUltimateNow() {
     ultDashLane = player.lane;
     obstacles = [];
     screenShakeTimer = 0.65;
+    if (active.name === "Jeffrey") {
+      jeffreyEffects.ultLaserTimer = 0;
+      jeffreyEffects.ultLaserLanes = [];
+      jeffreyEffects.ultRelayIndex = -1;
+      jeffreyEffects.ultAttackTimer = 0.3;
+      jeffreyEffects.ultSafeLane = -1;
+      jeffreyEffects.ultWaveIndex = 0;
+      jeffreyEffects.ultBannerRemaining = 0;
+      jeffreyEffects.ultOutroRemaining = 0;
+      if (trueUltimate) jeffreyEffects.ultSafeLane = Math.floor(Math.random() * laneCount);
+    }
     if (active.name === "Bill Gates") {
       billEffects.ultimateIntroRemaining = 2.8;
       billEffects.ultimateThrowRemaining = 0;
@@ -259,8 +352,22 @@ function startOfficerUltimateNow() {
       ? "1/3: TARIFF DASH! Dodge Trump!"
       : active.name === "Bill Gates"
         ? "1/4: POP-UP STORM! Firewall lockdown!"
+        : active.name === "Jeffrey"
+          ? trueUltimate ? "ALL-STAR SUMMON: HIGHWAY TAKEOVER!" : "SYNDICATE LOCKDOWN!"
         : "1/3: EVENT HORIZON! Keep dodging!");
   }, 12000);
+}
+
+function getActiveUltimateConfig(active = getActiveChaser()) {
+  if (active && active.name === "Jeffrey" && jeffreyTrueUltArmed && active.trueUltimate) {
+    return active.trueUltimate;
+  }
+  return active ? active.ultimate : null;
+}
+
+function getActiveUltimateChargeTime(active = getActiveChaser()) {
+  const ultimate = getActiveUltimateConfig(active);
+  return ultimate ? ultimate.chargeTime || 90 : 90;
 }
 
 const player = {

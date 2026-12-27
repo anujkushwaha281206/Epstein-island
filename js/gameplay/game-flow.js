@@ -6,6 +6,10 @@
 function resetRun() {
   stopAllCutscenes();
   resetBillEffects();
+  setLaneCount(3);
+  abilitiesUsedCount = 0;
+  resetJeffreyEffects();
+  initScenery();
   devCheatUsedThisRun = devHacks.godMode || devHacks.infiniteCoins || devHacks.timeScale !== 1;
   score = 0;
   distance = 0;
@@ -13,6 +17,8 @@ function resetRun() {
   speed = 480;
   runTime = 0;
   escapeCount = 0;
+  escapeChallengeSequence = null;
+  escapeChallengeStep = 0;
   currentBribeCost = 10;
   turboTimer = 12 + Math.random() * 4;
   turboState = "idle";
@@ -48,6 +54,8 @@ function resetRun() {
   ultTariffTimer = 0;
   ultShipMarkers = [];
   ultShipZ = 2200;
+  ultDashTimer = 0.55;
+  ultDashLane = 1;
   ultTargetHistory = [];
   ultLastTargetLane = -1;
   pickNextAbility();
@@ -125,6 +133,8 @@ function returnToMainMenu() {
 
 function grantEscape(msg) {
   escapeCount++;
+  escapeChallengeSequence = null;
+  escapeChallengeStep = 0;
   SoundFX.escape();
   VoiceFX.play("escaped");
   miniEventScreen.classList.add("hidden");
@@ -158,8 +168,10 @@ function triggerCaughtOrMiniEvent() {
   bribeWrap.classList.add("hidden");
   excuseWrap.classList.add("hidden");
 
-  const modes = ["bonk", "excuse"];
-  if (coins >= currentBribeCost) modes.push("bribe");
+  const modes = active && active.escapeChallenge ? ["excuse"] : ["bonk", "excuse"];
+  if (!active || !active.escapeChallenge) {
+    if (coins >= currentBribeCost) modes.push("bribe");
+  }
   escapeMode = modes[Math.floor(Math.random() * modes.length)];
 
   if (escapeMode === "bonk") {
@@ -181,8 +193,12 @@ function triggerCaughtOrMiniEvent() {
       subtitle.textContent = ch.prompt;
       winningExcuseIdx = ch.correctIdx;
       currentEscapeWinMsg = ch.winMsg || "Outsmarted!";
+      escapeChallengeSequence = Array.isArray(ch.sequence) ? ch.sequence : null;
+      escapeChallengeStep = 0;
       excuseWrap.querySelectorAll(".excuse-btn").forEach((b, i) => { b.textContent = ch.options[i] || ""; });
     } else {
+      escapeChallengeSequence = null;
+      escapeChallengeStep = 0;
       tag.textContent = "Fast Talk!";
       subtitle.textContent = "Pick the MOST believable excuse:";
       const shuffled = [...ABSURD_EXCUSES].sort(() => Math.random() - 0.5).slice(0, 3);
@@ -201,6 +217,27 @@ function triggerCaughtOrMiniEvent() {
   card.classList.remove("animate-shake");
   void card.offsetWidth;
   card.classList.add("animate-shake");
+}
+
+function selectEscapeChallengeAnswer(selectedIndex) {
+  if (gameState !== STATE.MINI_EVENT || escapeMode !== "excuse") return;
+  if (selectedIndex !== winningExcuseIdx) {
+    escapeChallengeSequence = null;
+    triggerGameOver();
+    return;
+  }
+  if (escapeChallengeSequence && escapeChallengeStep < escapeChallengeSequence.length - 1) {
+    escapeChallengeStep++;
+    const step = escapeChallengeSequence[escapeChallengeStep];
+    document.getElementById("eventTag").textContent = `Syndicate Override! ${escapeChallengeStep + 1}/3`;
+    document.getElementById("eventSubtitle").textContent = step.prompt;
+    winningExcuseIdx = step.correctIdx;
+    document.querySelectorAll(".excuse-btn").forEach((button, index) => {
+      button.textContent = step.options[index] || "";
+    });
+    return;
+  }
+  grantEscape(currentEscapeWinMsg);
 }
 
 function mashBreakFree() {

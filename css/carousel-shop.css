@@ -73,6 +73,32 @@
 }
 .carousel-arrow:hover { background: rgba(79, 70, 229, 0.65); }
 .carousel-arrow:active { transform: scale(0.93); }
+.start-chaser-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: -6px 0 12px;
+}
+.start-chaser-option {
+  min-width: 0;
+  min-height: 34px;
+  overflow: hidden;
+  padding: 5px 4px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.86);
+  color: #e2e8f0;
+  font: 700 10px/1.15 system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.start-chaser-option[aria-pressed="true"] {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.2);
+  color: #fef3c7;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.25);
+}
 .shop-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
