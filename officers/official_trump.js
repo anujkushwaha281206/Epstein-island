@@ -889,28 +889,28 @@ window.OFFICERS = window.OFFICERS || [];
 
     const bannerMap = [
       {
-        text: "DESTINATION: STRAIT OF HORMUZ (No refund)",
-        background: "rgba(2, 132, 199, 0.28)",
-        border: "1px solid #38bdf8",
-        color: "#e0f2fe"
-      },
-      {
-        text: "DEAL CANCELLED: YOU'RE FIRED!",
+        text: "RESULT REJECTED! TRUMP DEMANDS A RECOUNT!",
         background: "rgba(220, 38, 38, 0.28)",
-        border: "1px solid #f87171",
+        border: "2px solid #f87171",
         color: "#fee2e2"
       },
       {
-        text: "1000% TARIFF APPLIED — BALANCE: 0 COINS",
-        background: "rgba(202, 138, 4, 0.28)",
-        border: "1px solid #facc15",
-        color: "#fef9c3"
+        text: "WORST RESULT EVER! EVERYONE KNOWS IT!",
+        background: "rgba(220, 38, 38, 0.28)",
+        border: "2px solid #f87171",
+        color: "#fee2e2"
+      },
+      {
+        text: "TREMENDOUS SCORE? TRUMP CALLS IT A DISASTER!",
+        background: "rgba(220, 38, 38, 0.28)",
+        border: "2px solid #f87171",
+        color: "#fee2e2"
       }
     ];
     const jokeBanner = document.getElementById("overJokeBanner");
     if (jokeBanner) {
       const b = bannerMap[activeCutsceneOption];
-      jokeBanner.className = "";
+      jokeBanner.className = "animate-shake";
       jokeBanner.textContent = b.text;
       jokeBanner.style.background = b.background;
       jokeBanner.style.border = b.border;
@@ -1292,28 +1292,28 @@ window.OFFICERS = window.OFFICERS || [];
     type: "image",
     outfit: { shirt: "#1e3a8a", pants: "#0f172a", belt: "#ef4444" },
     caughtMessage: function (dist) {
-      return `Trump made a deal you couldn't refuse at ${dist}m!`;
+      return `Trump called the ${dist}m result a disaster and demanded a recount; even Bhopal's lakes stayed calmer!`;
     },
     jokeBanner: {
-      text: "DEAL CANCELLED: YOU'RE FIRED!",
+      text: "WORST RESULT EVER! DEMANDS A RECOUNT!",
       background: "rgba(220, 38, 38, 0.25)",
-      border: "1px solid #f87171",
+      border: "2px solid #f87171",
       color: "#fee2e2"
     },
     voice: {
       pitch: 0.88,
       rate: 0.96,
       audio: {
-        slowdown: "AUDIO/trump_slowdown.mp3",
-        wallhit:  "AUDIO/trump_wallhit.mp3",
-        caught:   "AUDIO/trump_caught.mp3",
-        rescue:   "AUDIO/trump_rescue.mp3",
-        escaped:  "AUDIO/trump_escaped.mp3",
-        tariff_laser: "AUDIO/trump_tariff.mp3",
-        executive_order: "AUDIO/trump_order.mp3",
-        fake_news: "AUDIO/trump_fakenews.mp3",
-        red_carpet: "AUDIO/trump_carpet.mp3",
-        presidential_overdrive: "AUDIO/trump_ult.mp3"
+        slowdown: "audio/trump/trump_slow-down.mp3",
+        wallhit: "audio/trump/trump_Obstacle-Hit.mp3",
+        caught: "audio/trump/trump_caught.mp3",
+        rescue: "audio/trump/trump_winning.mp3",
+        escaped: "audio/trump/trump_winning.mp3",
+        tariff_laser: "audio/trump/trump_action.mp3",
+        executive_order: "audio/trump/trump_Executive-Order.mp3",
+        fake_news: "audio/trump/trump_fake-news.mp3",
+        red_carpet: "audio/trump/trump_red-carpet.mp3",
+        presidential_overdrive: "audio/trump/trump_Presidential-Overtime.mp3"
       },
       lines: {
         slowdown: "Slow down! Huge traffic ahead, tremendous traffic!",
@@ -1351,6 +1351,26 @@ window.OFFICERS = window.OFFICERS || [];
             if (typeof ctx.taxPlayerIfInLane === "function") {
               const taxAmt = Math.random() < 0.5 ? 10 : 15;
               ctx.taxPlayerIfInLane(targetLanes, taxAmt);
+            }
+          });
+        }
+      },
+      {
+        id: "snack_tax",
+        name: "Samosa & Chai Tax",
+        badgeLabel: "SNACK TAX",
+        icon: "🥟",
+        badgeColor: "#f97316",
+        cooldownMin: 12,
+        cooldownMax: 16,
+        chargeDuration: 1.6,
+        announce: "Trump put a five-coin tax on samosas and chai!",
+        voiceLine: "Every snack pays a five-coin tariff!",
+        onStart: function (ctx) {
+          if (!ctx || typeof ctx.startAbilityCast !== "function") return;
+          ctx.startAbilityCast("exec_order_cast", 1.6, ctx.playerLane, () => {
+            if (typeof ctx.activateTrumpSnackTax === "function") {
+              ctx.activateTrumpSnackTax(5);
             }
           });
         }

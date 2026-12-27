@@ -37,11 +37,11 @@ const CHASER_IMAGES = [DEFAULT_OFFICER, ...loadedOfficers];
  * 2. AUDIO & EXCUSES
  *********************************************************************/
 const AUDIO_CONFIG = {
-  slowdown: { src: "AUDIO/slowdown.mp3", text: "Hey, slow down!" },
-  wallhit: { src: "AUDIO/wallhit.mp3", text: "Whoa, watch the traffic!" },
-  caught: { src: "AUDIO/caught.mp3", text: "Gotcha!" },
-  rescue: { src: "AUDIO/rescue.mp3", text: "Break free now!" },
-  escaped: { src: "AUDIO/escaped.mp3", text: "Nice escape!" }
+  slowdown: { src: "audio/General/Slow%20Down_For%20all.mp3", text: "Hey, slow down!" },
+  wallhit: { src: "audio/General/Obstacle%20Hit%20(for%20all%20).mp3", text: "Whoa, watch the traffic!" },
+  caught: { src: "audio/General/Caught_Busted%20Sound.mp3", text: "Gotcha!" },
+  rescue: { src: "audio/General/Caught_Kidslap.mp3", text: "Break free now!" },
+  escaped: { src: "audio/General/Escaped_Respect%2B%2B%2B.mp3", text: "Nice escape!" }
 };
 
 const ABSURD_EXCUSES = [

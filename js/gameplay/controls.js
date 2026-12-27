@@ -14,10 +14,6 @@ function applyBillLaneInput(direction) {
   }
   const targetLane = player.lane + direction;
   if (targetLane < 0 || targetLane >= laneCount) return;
-  if (jeffreyEffects.islandRemaining > 0 && targetLane === jeffreyEffects.islandLane) {
-    showToast("That island lane is temporarily closed!");
-    return;
-  }
   player.lane = targetLane;
   SoundFX.lane();
 }
@@ -53,32 +49,73 @@ function applyBillTaskManagerInput(action) {
   else if (action === "slide") doSlide(true);
 }
 
-function moveLeft(fromReverse = false) {
+const PRINCE_SCRAMBLE_ACTIONS = ["left", "right", "jump", "slide"];
+
+function createPrinceControlScrambleMap() {
+  let shuffled;
+  do {
+    shuffled = [...PRINCE_SCRAMBLE_ACTIONS];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+  } while (PRINCE_SCRAMBLE_ACTIONS.some((action, index) => action === shuffled[index]));
+
+  return PRINCE_SCRAMBLE_ACTIONS.reduce((mapping, action, index) => {
+    mapping[action] = shuffled[index];
+    return mapping;
+  }, {});
+}
+
+function dispatchPrinceScrambledAction(action) {
+  if (action === "left") moveLeft(false, true);
+  else if (action === "right") moveRight(false, true);
+  else if (action === "jump") doJump(false, true);
+  else if (action === "slide") doSlide(false, true);
+}
+
+function remapPrinceControlAction(action, bypassScramble) {
+  if (bypassScramble || princeControlScrambleTimer <= 0) return false;
+  dispatchPrinceScrambledAction(princeControlScrambleMap[action] || action);
+  return true;
+}
+
+function startPrinceControlScramble(duration = 2) {
+  princeControlScrambleMap = createPrinceControlScrambleMap();
+  princeControlScrambleTimer = duration > 0 ? duration : 2;
+  showToast(`Bouncing Footman scrambled your controls for ${princeControlScrambleTimer.toFixed(1)}s!`);
+}
+
+function moveLeft(fromReverse = false, fromScramble = false) {
   if (gameState !== STATE.PLAYING) return;
-  if (!fromReverse && execOrderTimer > 0 && execOrderType === "reverse_controls") { moveRight(true); return; }
+  if (remapPrinceControlAction("left", fromScramble)) return;
+  if (!fromReverse && execOrderTimer > 0 && execOrderType === "reverse_controls") { moveRight(true, true); return; }
   if (execOrderTimer > 0 && execOrderType === "no_left") { showToast("NO LEFT order active!"); return; }
   if (queueBillTaskManagerInput("left")) return;
   if (queueBillLaneInput(-1)) return;
   applyBillLaneInput(-1);
 }
-function moveRight(fromReverse = false) {
+function moveRight(fromReverse = false, fromScramble = false) {
   if (gameState !== STATE.PLAYING) return;
-  if (!fromReverse && execOrderTimer > 0 && execOrderType === "reverse_controls") { moveLeft(true); return; }
+  if (remapPrinceControlAction("right", fromScramble)) return;
+  if (!fromReverse && execOrderTimer > 0 && execOrderType === "reverse_controls") { moveLeft(true, true); return; }
   if (execOrderTimer > 0 && execOrderType === "no_right") { showToast("NO RIGHT order active!"); return; }
   if (queueBillTaskManagerInput("right")) return;
   if (queueBillLaneInput(1)) return;
   applyBillLaneInput(1);
 }
-function doJump(fromDelayed = false) {
+function doJump(fromDelayed = false, fromScramble = false) {
   if (gameState === STATE.MINI_EVENT) {
     mashBreakFree();
     return;
   }
+  if (gameState !== STATE.PLAYING) return;
+  if (remapPrinceControlAction("jump", fromScramble)) return;
   if (execOrderTimer > 0 && execOrderType === "no_jump") {
     showToast("NO JUMPING order active!");
     return;
   }
-  if (!fromDelayed && gameState === STATE.PLAYING && !player.isJumping && queueBillTaskManagerInput("jump")) return;
+  if (!fromDelayed && !player.isJumping && queueBillTaskManagerInput("jump")) return;
   if (gameState === STATE.PLAYING && !player.isJumping) {
     player.isJumping = true;
     player.isSliding = false;
@@ -86,8 +123,9 @@ function doJump(fromDelayed = false) {
     SoundFX.jump();
   }
 }
-function doSlide(fromDelayed = false) {
+function doSlide(fromDelayed = false, fromScramble = false) {
   if (gameState !== STATE.PLAYING) return;
+  if (remapPrinceControlAction("slide", fromScramble)) return;
   if (execOrderTimer > 0 && execOrderType === "no_slide") {
     showToast("NO SLIDING order active!");
     return;

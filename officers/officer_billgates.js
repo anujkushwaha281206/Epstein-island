@@ -893,6 +893,14 @@ window.OFFICERS = window.OFFICERS || [];
     voice: {
       pitch: 0.94,
       rate: 0.98,
+      audio: {
+        wallhit: "audio/Bill%20Gates/windows-xp-error-sound-effect.mp3",
+        caught: "audio/Bill%20Gates/windows-7-critical-stop-sound-effect.mp3",
+        forced_windows_update: "audio/Bill%20Gates/Bill%20Gates_WindowsUpdate_Xp%20Shutdown.mp3",
+        corruption_window: "audio/Bill%20Gates/windows-xp-error-sound-effect.mp3",
+        traffic_ambush: "audio/Bill%20Gates/windows-7-critical-stop-sound-effect.mp3",
+        windows_95_system_crash: "audio/Bill%20Gates/Bill%20Gates_Ultimate_FkMicrosoft.m4a"
+      },
       lines: {
         slowdown: "Your highway is out of date. Please install this update.",
         wallhit: "That was an unexpected system error.",

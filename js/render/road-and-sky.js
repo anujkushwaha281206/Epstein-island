@@ -374,33 +374,93 @@ function drawRoadSurface(isTrumpUlt, isBillUlt, isPrinceUlt) {
 function drawJeffreyRoadEffects() {
   if (jeffreyEffects.islandRemaining > 0 && jeffreyEffects.islandLane >= 0) {
     const lane = jeffreyEffects.islandLane;
-    const halfLane = LANE_WIDTH * 0.48;
-    const farLeft = project3D(laneToWorldX(lane) - halfLane, 0, MAX_VIEW_Z);
-    const farRight = project3D(laneToWorldX(lane) + halfLane, 0, MAX_VIEW_Z);
-    const nearLeft = project3D(laneToWorldX(lane) - halfLane, 0, -80);
-    const nearRight = project3D(laneToWorldX(lane) + halfLane, 0, -80);
+    const side = lane === 0 ? -1 : 1;
+    const originX = laneToWorldX(lane);
+    const routeOffset = LANE_WIDTH * 0.78;
+    const routeHalfWidth = LANE_WIDTH * 0.34;
+    const islandX = originX + side * LANE_WIDTH * 1.85;
+    const fade = Math.min(1, jeffreyEffects.islandRemaining / 0.45);
+    const waterFarLeft = project3D(islandX - LANE_WIDTH, 0, MAX_VIEW_Z * 0.55);
+    const waterFarRight = project3D(islandX + LANE_WIDTH, 0, MAX_VIEW_Z * 0.55);
+    const waterNearLeft = project3D(islandX - LANE_WIDTH, 0, 500);
+    const waterNearRight = project3D(islandX + LANE_WIDTH, 0, 500);
+
+    ctx.save();
+    ctx.globalAlpha = fade;
     ctx.fillStyle = "#0e7490";
     ctx.beginPath();
-    ctx.moveTo(farLeft.x, farLeft.y);
-    ctx.lineTo(farRight.x, farRight.y);
-    ctx.lineTo(nearRight.x, nearRight.y);
-    ctx.lineTo(nearLeft.x, nearLeft.y);
+    ctx.moveTo(waterFarLeft.x, waterFarLeft.y);
+    ctx.lineTo(waterFarRight.x, waterFarRight.y);
+    ctx.lineTo(waterNearRight.x, waterNearRight.y);
+    ctx.lineTo(waterNearLeft.x, waterNearLeft.y);
     ctx.closePath();
     ctx.fill();
 
     ctx.strokeStyle = "rgba(153, 246, 228, 0.72)";
     ctx.lineWidth = 2;
-    for (let z = MAX_VIEW_Z - roadScroll % 170; z > -80; z -= 170) {
-      const left = project3D(laneToWorldX(lane) - halfLane * 0.72, 0, z);
-      const right = project3D(laneToWorldX(lane) + halfLane * 0.72, 0, z - 55);
+    for (let z = MAX_VIEW_Z * 0.53 - roadScroll % 120; z > 540; z -= 120) {
+      const left = project3D(islandX - LANE_WIDTH * 0.9, 0, z);
+      const right = project3D(islandX + LANE_WIDTH * 0.9, 0, z - 42);
       ctx.beginPath();
       ctx.moveTo(left.x, left.y);
       ctx.lineTo(right.x, right.y);
       ctx.stroke();
     }
 
-    const sandLeft = project3D(laneToWorldX(lane) - halfLane, 0, 620);
-    const sandRight = project3D(laneToWorldX(lane) + halfLane, 0, 620);
+    const routeSamples = [];
+    const segmentCount = 18;
+    for (let index = 0; index <= segmentCount; index++) {
+      const progress = index / segmentCount;
+      const eased = progress * progress * (3 - 2 * progress);
+      const z = MAX_VIEW_Z - progress * (MAX_VIEW_Z + 80);
+      const centerX = originX + side * routeOffset * eased;
+      routeSamples.push({
+        z,
+        centerX,
+        left: project3D(centerX - routeHalfWidth, 0, z),
+        right: project3D(centerX + routeHalfWidth, 0, z)
+      });
+    }
+
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    for (let index = 0; index < segmentCount; index++) {
+      const current = routeSamples[index];
+      const next = routeSamples[index + 1];
+      ctx.beginPath();
+      ctx.moveTo(current.left.x, current.left.y);
+      ctx.lineTo(current.right.x, current.right.y);
+      ctx.lineTo(next.right.x, next.right.y);
+      ctx.lineTo(next.left.x, next.left.y);
+      ctx.closePath();
+      ctx.fill();
+
+      if (index % 2 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(current.left.x, current.left.y);
+        ctx.lineTo(next.left.x, next.left.y);
+        ctx.moveTo(current.right.x, current.right.y);
+        ctx.lineTo(next.right.x, next.right.y);
+        ctx.stroke();
+      }
+      if (index % 3 === 0) {
+        const start = project3D(current.centerX, 0, current.z);
+        const end = project3D(next.centerX, 0, next.z);
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.92)";
+        ctx.lineWidth = Math.max(1, 3 * start.scale);
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2;
+      }
+    }
+
+    const shoreCenterX = originX + side * LANE_WIDTH * 1.1;
+    const sandLeft = project3D(shoreCenterX - LANE_WIDTH * 0.42, 0, 710);
+    const sandRight = project3D(shoreCenterX + LANE_WIDTH * 0.42, 0, 710);
     ctx.strokeStyle = "#f5d08a";
     ctx.lineWidth = Math.max(2, 14 * sandLeft.scale);
     ctx.beginPath();
@@ -408,7 +468,7 @@ function drawJeffreyRoadEffects() {
     ctx.lineTo(sandRight.x, sandRight.y);
     ctx.stroke();
 
-    const palm = project3D(laneToWorldX(lane), 0, 1080);
+    const palm = project3D(islandX, 0, 860);
     const palmScale = Math.max(0.35, palm.scale);
     ctx.save();
     ctx.translate(palm.x, palm.y);
@@ -438,13 +498,27 @@ function drawJeffreyRoadEffects() {
     ctx.fill();
     ctx.restore();
 
-    const buoy = project3D(laneToWorldX(lane), 22, 520);
+    const buoy = project3D(shoreCenterX, 22, 620);
     ctx.fillStyle = "#f97316";
     ctx.beginPath();
     ctx.arc(buoy.x, buoy.y, Math.max(3, 8 * buoy.scale), 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(buoy.x - 5 * buoy.scale, buoy.y - 2 * buoy.scale, 10 * buoy.scale, 3 * buoy.scale);
+    const sign = project3D(originX + side * LANE_WIDTH * 0.55, 82, 1460);
+    ctx.fillStyle = "#0f766e";
+    ctx.strokeStyle = "#ccfbf1";
+    ctx.lineWidth = Math.max(1, 2 * sign.scale);
+    ctx.beginPath();
+    ctx.roundRect(sign.x - 48 * sign.scale, sign.y - 12 * sign.scale, 96 * sign.scale, 24 * sign.scale, 4 * sign.scale);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f0fdfa";
+    ctx.font = `900 ${Math.max(6, 10 * sign.scale)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("ISLAND ROUTE", sign.x, sign.y);
+    ctx.restore();
   }
 
   if (jeffreyEffects.expansionFlashRemaining > 0) {

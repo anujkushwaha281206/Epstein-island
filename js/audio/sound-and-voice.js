@@ -77,9 +77,230 @@ const SoundFX = (() => {
   };
 })();
 
+class AudioPriorityLoader {
+  constructor({ concurrency = 3, basePath = "", fallbackTone = true } = {}) {
+    this.concurrency = Math.max(1, Math.floor(concurrency));
+    this.basePath = basePath;
+    this.fallbackTone = fallbackTone;
+    this.coreQueue = [];
+    this.roundRobinQueue = [];
+    this.priorityQueue = [];
+    this.queued = new Set();
+    this.activeCount = 0;
+    this.inflight = new Map();
+    this.buffers = new Map();
+    this.failed = new Set();
+    this.errors = new Map();
+    this.packs = new Map();
+    this.allUrls = new Set();
+    this.ctx = null;
+    this.onChange = null;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    return this.ctx;
+  }
+
+  unlock() {
+    try {
+      const context = this.ensureContext();
+      if (!context || context.state !== "suspended") return;
+      context.resume().then(() => {
+        this.errors.delete("AudioContext");
+        this.notify();
+      }).catch((error) => {
+        this.errors.set("AudioContext", error instanceof Error ? error.message : String(error));
+        this.notify();
+      });
+    } catch (error) {
+      this.errors.set("AudioContext", error instanceof Error ? error.message : String(error));
+      this.notify();
+    }
+  }
+
+  resolveUrl(relOrFull) {
+    if (/^https?:\/\//i.test(relOrFull) || relOrFull.startsWith("/")) return relOrFull;
+    return `${this.basePath}${relOrFull}`;
+  }
+
+  notify() {
+    if (typeof this.onChange === "function") this.onChange(this.getStatus());
+  }
+
+  getStatus() {
+    return {
+      total: this.allUrls.size,
+      loaded: this.buffers.size,
+      failed: this.failed.size,
+      queued: this.coreQueue.length + this.priorityQueue.length + this.roundRobinQueue.length,
+      active: this.activeCount
+    };
+  }
+
+  queueUrl(queue, url) {
+    this.allUrls.add(url);
+    if (this.buffers.has(url) || this.failed.has(url) || this.inflight.has(url) || this.queued.has(url)) return;
+    queue.push(url);
+    this.queued.add(url);
+  }
+
+  loadCore(files) {
+    files.forEach((file) => this.queueUrl(this.coreQueue, this.resolveUrl(file)));
+    this.notify();
+    this.pump();
+  }
+
+  enqueueCharactersRoundRobin(characterMap) {
+    const entries = Object.entries(characterMap);
+    let maxLength = 0;
+    const packs = entries.map(([charId, files]) => {
+      const urls = [...new Set(files.map((file) => this.resolveUrl(file)))];
+      this.packs.set(charId, urls);
+      urls.forEach((url) => this.allUrls.add(url));
+      maxLength = Math.max(maxLength, urls.length);
+      return urls;
+    });
+
+    for (let index = 0; index < maxLength; index++) {
+      packs.forEach((urls) => {
+        if (urls[index]) this.queueUrl(this.roundRobinQueue, urls[index]);
+      });
+    }
+    this.notify();
+    this.pump();
+  }
+
+  async prioritizeCharacter(charId, { waitForFirst = false } = {}) {
+    const urls = this.packs.get(charId) || [];
+    if (urls.length === 0) return false;
+
+    const targetUrls = new Set(urls);
+    const deferred = this.roundRobinQueue.filter((url) => targetUrls.has(url));
+    this.roundRobinQueue = this.roundRobinQueue.filter((url) => !targetUrls.has(url));
+    deferred.forEach((url) => this.queued.delete(url));
+
+    const front = urls.filter((url) =>
+      !this.buffers.has(url) && !this.failed.has(url) && !this.inflight.has(url) && !this.queued.has(url)
+    );
+    front.forEach((url) => this.queued.add(url));
+    this.priorityQueue = [...front, ...this.priorityQueue];
+    this.notify();
+    this.pump();
+
+    if (waitForFirst) {
+      const firstPending = urls.find((url) => !this.buffers.has(url) && !this.failed.has(url));
+      if (firstPending) await this.loadOne(firstPending);
+    }
+    return true;
+  }
+
+  nextUrl() {
+    for (const queue of [this.coreQueue, this.priorityQueue, this.roundRobinQueue]) {
+      while (queue.length) {
+        const url = queue.shift();
+        this.queued.delete(url);
+        if (!this.buffers.has(url) && !this.failed.has(url) && !this.inflight.has(url)) return url;
+      }
+    }
+    return null;
+  }
+
+  pump() {
+    while (this.activeCount < this.concurrency) {
+      const url = this.nextUrl();
+      if (!url) break;
+      this.activeCount++;
+      this.notify();
+      this.loadOne(url).finally(() => {
+        this.activeCount--;
+        this.notify();
+        this.pump();
+      });
+    }
+  }
+
+  async loadOne(url) {
+    if (this.buffers.has(url)) return this.buffers.get(url);
+    if (this.failed.has(url)) return null;
+    if (this.inflight.has(url)) return this.inflight.get(url);
+
+    const task = (async () => {
+      try {
+        const response = await fetch(url, { cache: "force-cache" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.arrayBuffer();
+        const context = this.ensureContext();
+        if (!context) throw new Error("Web Audio API is unavailable");
+        const buffer = await context.decodeAudioData(data.slice(0));
+        this.buffers.set(url, buffer);
+        this.errors.delete(url);
+        return buffer;
+      } catch (error) {
+        this.failed.add(url);
+        this.errors.set(url, error instanceof Error ? error.message : String(error));
+        return null;
+      } finally {
+        this.inflight.delete(url);
+        this.notify();
+      }
+    })();
+
+    this.inflight.set(url, task);
+    this.notify();
+    return task;
+  }
+
+  async play(file, { volume = 1, onEnded = null, canPlay = null } = {}) {
+    const url = this.resolveUrl(file);
+    try {
+      const context = this.ensureContext();
+      if (!context) return false;
+
+      let buffer = this.buffers.get(url);
+      if (!buffer && !this.failed.has(url)) buffer = await this.loadOne(url);
+      if (!buffer || (typeof canPlay === "function" && !canPlay())) {
+        this.playFallbackTone(context, volume);
+        return false;
+      }
+      if (context.state === "suspended") await context.resume();
+      if (typeof canPlay === "function" && !canPlay()) return false;
+
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = Math.max(0, volume);
+      source.connect(gain).connect(context.destination);
+      if (typeof onEnded === "function") source.onended = onEnded;
+      source.start();
+      return true;
+    } catch (error) {
+      this.errors.set(url, error instanceof Error ? error.message : String(error));
+      this.playFallbackTone(this.ctx, volume);
+      return false;
+    }
+  }
+
+  playFallbackTone(context, volume) {
+    if (!this.fallbackTone || !context || context.state !== "running") return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.value = 520;
+    gain.gain.value = 0.04 * Math.max(0, volume);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.06);
+  }
+}
+
+const audioPriorityLoader = new AudioPriorityLoader({ concurrency: 3, fallbackTone: false });
+window.audioPriorityLoader = audioPriorityLoader;
+
 const VoiceFX = (() => {
-  const cache = {};
-  let loadedCount = 0;
   let lastStatus = { key: "", status: "No voice tested yet", source: "" };
 
   function setLastStatus(key, status, source) {
@@ -94,37 +315,17 @@ const VoiceFX = (() => {
   function updateBadge() {
     const badge = document.getElementById("voicePackBadge");
     if (!badge) return;
-    if (loadedCount > 0) {
-      badge.textContent = `Voice Pack: ${loadedCount}/${Object.keys(AUDIO_CONFIG).length} Loaded`;
-      badge.className = "status-chip chip-ready";
-    } else {
-      badge.textContent = "Voice Pack: Empty (Using Default)";
-      badge.className = "status-chip chip-fallback";
-    }
+    const status = audioPriorityLoader.getStatus();
+    const pending = status.queued + status.active;
+    badge.textContent = `Voice Pack: ${status.loaded}/${status.total} loaded`
+      + (pending ? ` · ${pending} loading` : "")
+      + (status.failed ? ` · ${status.failed} fallback` : "");
+    badge.title = Array.from(audioPriorityLoader.errors, ([url, error]) => `${url}: ${error}`).join("\n")
+      || (pending ? "Audio packs are still loading." : "Audio pack loading is complete.");
+    badge.className = status.failed > 0 ? "status-chip chip-fallback"
+      : status.total > 0 && status.loaded === status.total ? "status-chip chip-ready"
+        : "status-chip chip-fallback";
   }
-
-  Object.keys(AUDIO_CONFIG).forEach((key) => {
-    cache[key] = { audio: null, available: false };
-    try {
-      const audio = new Audio();
-      audio.preload = "auto";
-      audio.addEventListener("canplaythrough", () => {
-        if (!cache[key].available) {
-          cache[key].available = true;
-          loadedCount++;
-          updateBadge();
-        }
-      }, { once: true });
-      audio.addEventListener("error", () => {
-        cache[key] = { audio: null, available: false };
-        updateBadge();
-      }, { once: true });
-      audio.src = AUDIO_CONFIG[key].src;
-      cache[key].audio = audio;
-    } catch (e) {
-      cache[key] = { audio: null, available: false };
-    }
-  });
 
   function speakFallback(text, pitch = 1.0, rate = 1.1, onDone = null, maxMs = 12000, key = "") {
     let finished = false;
@@ -193,86 +394,88 @@ const VoiceFX = (() => {
     const customPitch = (voiceProfile && voiceProfile.pitch) || 1.0;
     const customRate = (voiceProfile && voiceProfile.rate) || 1.1;
 
+    const playAudioFile = (src, playingStatus) => {
+      let htmlAudio = null;
+      const timer = setTimeout(() => {
+        setLastStatus(key, "Audio timed out", src);
+        finish();
+      }, maxMs);
+      let fallbackStarted = false;
+      const useFallback = (status) => {
+        if (fallbackStarted || finished) return;
+        fallbackStarted = true;
+        clearTimeout(timer);
+        if (htmlAudio) htmlAudio.pause();
+        setLastStatus(key, status, src);
+        speakFallback(customText, customPitch, customRate, finish, maxMs, key);
+      };
+      const tryHtmlAudio = () => {
+        if (finished) return;
+        try {
+          htmlAudio = new Audio(src);
+          htmlAudio.volume = 0.9;
+          htmlAudio.addEventListener("ended", () => {
+            clearTimeout(timer);
+            setLastStatus(key, "Audio finished", src);
+            finish();
+          }, { once: true });
+          htmlAudio.addEventListener("error", () => {
+            useFallback("Audio unavailable; using speech fallback");
+          }, { once: true });
+          const playback = htmlAudio.play();
+          if (playback && typeof playback.then === "function") {
+            playback.then(() => {
+              setLastStatus(key, "Playing source audio", src);
+            }).catch(() => {
+              useFallback("Audio blocked; using speech fallback");
+            });
+          } else {
+            setLastStatus(key, "Playing source audio", src);
+          }
+        } catch (error) {
+          useFallback(`Audio failed; using speech fallback (${error instanceof Error ? error.message : "unknown error"})`);
+        }
+      };
+      audioPriorityLoader.play(src, {
+        volume: 0.9,
+        canPlay: () => !finished,
+        onEnded: () => {
+          clearTimeout(timer);
+          setLastStatus(key, "Audio finished", src);
+          finish();
+        }
+      }).then((played) => {
+        if (finished) return;
+        if (played) setLastStatus(key, playingStatus, src);
+        else tryHtmlAudio();
+      }).catch((error) => {
+        tryHtmlAudio();
+      });
+    };
+
     const perOfficerSrc = voiceProfile && voiceProfile.audio && voiceProfile.audio[key];
     if (perOfficerSrc) {
-      const timer = setTimeout(() => {
-        setLastStatus(key, "Audio timed out", perOfficerSrc);
-        finish();
-      }, maxMs);
-      let fallbackStarted = false;
-      const useFallback = (status) => {
-        if (fallbackStarted) return;
-        fallbackStarted = true;
-        clearTimeout(timer);
-        setLastStatus(key, status, perOfficerSrc);
-        speakFallback(customText, customPitch, customRate, finish, maxMs, key);
-      };
-      try {
-        const officerAudio = new Audio(perOfficerSrc);
-        officerAudio.addEventListener("ended", () => {
-          clearTimeout(timer);
-          setLastStatus(key, "Audio finished", perOfficerSrc);
-          finish();
-        }, { once: true });
-        officerAudio.addEventListener("error", () => {
-          useFallback("Audio failed; using fallback");
-        }, { once: true });
-        officerAudio.play().then(() => {
-          setLastStatus(key, "Playing character audio", perOfficerSrc);
-        }).catch(() => {
-          useFallback("Audio blocked; using fallback");
-        });
-        return;
-      } catch (e) {
-        clearTimeout(timer);
-        setLastStatus(key, "Audio failed; using fallback", perOfficerSrc);
-      }
+      playAudioFile(perOfficerSrc, "Playing character audio");
+      return;
     }
 
-    const entry = cache[key];
-    if (entry && entry.available && entry.audio) {
-      const timer = setTimeout(() => {
-        setLastStatus(key, "Audio timed out", AUDIO_CONFIG[key].src);
-        finish();
-      }, maxMs);
-      let fallbackStarted = false;
-      const useFallback = (status) => {
-        if (fallbackStarted) return;
-        fallbackStarted = true;
-        clearTimeout(timer);
-        entry.available = false;
-        setLastStatus(key, status, AUDIO_CONFIG[key].src);
-        speakFallback(customText, customPitch, customRate, finish, maxMs, key);
-      };
-      try {
-        entry.audio.currentTime = 0;
-        entry.audio.addEventListener("ended", () => {
-          clearTimeout(timer);
-          setLastStatus(key, "Audio finished", AUDIO_CONFIG[key].src);
-          finish();
-        }, { once: true });
-        entry.audio.addEventListener("error", () => {
-          useFallback("Audio failed; using fallback");
-        }, { once: true });
-        const p = entry.audio.play();
-        if (p && typeof p.catch === "function") {
-          p.then(() => {
-            setLastStatus(key, "Playing shared audio", AUDIO_CONFIG[key].src);
-          }).catch(() => {
-            useFallback("Audio blocked; using fallback");
-          });
-        } else {
-          setLastStatus(key, "Playing shared audio", AUDIO_CONFIG[key].src);
-        }
-        return;
-      } catch (e) {
-        clearTimeout(timer);
-        entry.available = false;
-        setLastStatus(key, "Audio failed; using fallback", AUDIO_CONFIG[key].src);
-      }
+    const sharedAudio = !active || active.name === DEFAULT_OFFICER.name ? AUDIO_CONFIG[key] : null;
+    if (sharedAudio && sharedAudio.src) {
+      playAudioFile(sharedAudio.src, "Playing shared audio");
+      return;
     }
     speakFallback(customText, customPitch, customRate, finish, maxMs, key);
   }
 
   return { play, updateBadge, getLastStatus: () => ({ ...lastStatus }) };
 })();
+
+audioPriorityLoader.onChange = () => VoiceFX.updateBadge();
+const characterAudioPacks = {};
+chaserRegistry.forEach((chaser) => {
+  const files = Object.values((chaser.voice && chaser.voice.audio) || {});
+  if (files.length > 0) characterAudioPacks[chaser.name] = files;
+});
+audioPriorityLoader.loadCore(Object.values(AUDIO_CONFIG).map((entry) => entry.src));
+audioPriorityLoader.enqueueCharactersRoundRobin(characterAudioPacks);
+VoiceFX.updateBadge();

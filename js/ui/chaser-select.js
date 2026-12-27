@@ -128,7 +128,7 @@ function testDebugAbility(ability) {
     showToast("Finish the current escape event before testing an ability.");
     return;
   }
-  if (gameState === STATE.START || gameState === STATE.GAME_OVER) startGame();
+  if (gameState === STATE.START || gameState === STATE.GAME_OVER) startGame(easyModeActive);
   else if (gameState === STATE.PAUSED) togglePause();
 
   markDevCheatUsed();

@@ -12,9 +12,10 @@ function gameLoop(now) {
 /*********************************************************************
  * 13. UI EVENT BINDINGS
  *********************************************************************/
-document.getElementById("playBtn").addEventListener("click", startGame);
-document.getElementById("restartBtn").addEventListener("click", startGame);
-document.getElementById("pauseRestartBtn").addEventListener("click", startGame);
+document.getElementById("playBtn").addEventListener("click", () => startGame());
+document.getElementById("easyModeBtn").addEventListener("click", () => startGame(true));
+document.getElementById("restartBtn").addEventListener("click", () => startGame(easyModeActive));
+document.getElementById("pauseRestartBtn").addEventListener("click", () => startGame(easyModeActive));
 document.getElementById("pauseBtn").addEventListener("click", togglePause);
 document.getElementById("pauseMenuBtn").addEventListener("click", returnToMainMenu);
 document.getElementById("resumeBtn").addEventListener("click", togglePause);

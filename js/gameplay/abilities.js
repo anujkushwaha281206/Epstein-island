@@ -10,17 +10,27 @@ const JEFFREY_CAMEO_PROFILES = {
   "Prince Andrew": { castType: "motorcade_cast" }
 };
 
-function startJeffreyCameoAttack(name, lane, duration = 2.5) {
+function chooseJeffreyCameoLane() {
+  const referenceLane = Number.isFinite(player.visualLane) ? player.visualLane : player.lane;
+  const availableLanes = Array.from({ length: laneCount }, (_, lane) => lane)
+    .filter((lane) => lane !== player.lane);
+  if (availableLanes.length === 0) return player.lane;
+  const maxDistance = Math.max(...availableLanes.map((lane) => Math.abs(lane - referenceLane)));
+  const farthestLanes = availableLanes.filter((lane) => Math.abs(lane - referenceLane) === maxDistance);
+  return farthestLanes[Math.floor(Math.random() * farthestLanes.length)];
+}
+
+function startJeffreyCameoAttack(name, actorLane, targetLane, duration = 2.5) {
   const profile = JEFFREY_CAMEO_PROFILES[name];
   if (!profile || !chaserRegistry.some((entry) => entry.name === name)) return false;
   jeffreyEffects.cameo = {
     name,
-    lane,
-    targetLane: lane,
+    lane: actorLane,
+    targetLane,
     castType: profile.castType,
     timer: 0,
     duration,
-    entranceDuration: 0.55
+    entranceDuration: 0.72
   };
   return true;
 }
@@ -176,37 +186,49 @@ function activateBillTrafficAmbush() {
   SoundFX.systemError();
 }
 
+function chooseTrumpSnackType() {
+  return Math.random() < 0.5 ? "samosa" : "chai";
+}
+
 function buildAbilityContext() {
   return {
     playerLane: player.lane,
     laneCount,
     summonRandomCameoAttack: (lane) => {
-      const cameos = ["Hawking", "Trump", "Bill Gates", "Prince Andrew"]
-        .filter((name) => chaserRegistry.some((entry) => entry.name === name));
+      const active = getActiveChaser();
+      const cameos = chaserRegistry.filter((entry) => entry.name !== "Default Police"
+        && (!active || entry.name !== active.name)
+        && entry.type !== "default"
+        && typeof entry.renderChaser === "function"
+        && JEFFREY_CAMEO_PROFILES[entry.name]);
       if (cameos.length === 0) return;
-      const name = cameos[Math.floor(Math.random() * cameos.length)];
+      const cameo = cameos[Math.floor(Math.random() * cameos.length)];
       const attackLane = Number.isInteger(lane) && lane >= 0 && lane < laneCount ? lane : player.lane;
-      startJeffreyCameoAttack(name, attackLane, 2.5);
+      startJeffreyCameoAttack(cameo.name, chooseJeffreyCameoLane(), attackLane, 2.5);
       spawnJeffreyAttack([attackLane], "jeffreyCameoAttack", MAX_VIEW_Z - 420);
     },
     spawnRedactedBar: (lane, duration) => {
       jeffreyEffects.redactedRemaining = duration || 1.2;
-      jeffreyEffects.redactedFolder = { lane, timer: 0, duration: 0.8 };
+      const availableLanes = Array.from({ length: laneCount }, (_, laneIndex) => laneIndex)
+        .filter((laneIndex) => laneIndex !== player.lane);
+      const redactedLane = availableLanes.length > 0
+        ? availableLanes[Math.floor(Math.random() * availableLanes.length)]
+        : lane;
+      jeffreyEffects.redactedFolder = { lane: redactedLane, timer: 0, duration: 0.8 };
+      showToast(`LANE ${redactedLane + 1} REDACTED — VISIBILITY OBSCURED!`);
     },
     spawnIslandLane: (outerLane, duration) => {
       if (laneCount !== 5) return;
       const lane = outerLane === laneCount - 1 ? laneCount - 1 : 0;
-      if (lane === player.lane) return;
       jeffreyEffects.islandLane = lane;
       jeffreyEffects.islandRemaining = duration || 4.5;
-      showToast(`ISLAND LANE ${lane + 1} CLOSED!`);
+      showToast(`ISLAND DETOUR OPEN — LANE ${lane + 1}!`);
     },
     triggerJetCrosswind: (dir) => {
       const direction = dir < 0 ? -1 : 1;
       jeffreyEffects.jet = { timer: 0, duration: 1.8, dir: direction };
       const targetLane = player.lane + direction;
-      if (targetLane >= 0 && targetLane < laneCount
-        && !(jeffreyEffects.islandRemaining > 0 && targetLane === jeffreyEffects.islandLane)) {
+      if (targetLane >= 0 && targetLane < laneCount) {
         player.lane = targetLane;
         SoundFX.lane();
       }
@@ -230,6 +252,7 @@ function buildAbilityContext() {
       princeAlibiTetherActive = true;
       showToast("ALIBI SWAP! Watch the pocket-watch pin!");
     },
+    scramblePrinceControls: startPrinceControlScramble,
     activatePrinceFlash: () => {
       princeFlashRemaining = 0.4;
       princeAfterimageRemaining = 3.0;
@@ -273,8 +296,7 @@ function buildAbilityContext() {
     },
     nudgePlayerToward: (targetLane) => {
       const nextLane = targetLane > player.lane ? player.lane + 1 : player.lane - 1;
-      if (nextLane >= 0 && nextLane < laneCount
-        && !(jeffreyEffects.islandRemaining > 0 && nextLane === jeffreyEffects.islandLane)) {
+      if (nextLane >= 0 && nextLane < laneCount) {
         player.lane = nextLane;
       }
       SoundFX.lane();
@@ -348,6 +370,12 @@ function buildAbilityContext() {
       execOrderLane = order.lane;
       execOrderTick = 0;
       showToast(order.toast);
+    },
+    activateTrumpSnackTax: (duration = TRUMP_SNACK_TAX_DURATION) => {
+      trumpSnackTaxTimer = duration > 0 ? duration : TRUMP_SNACK_TAX_DURATION;
+      coinItems.forEach((coin) => { coin.snackType = chooseTrumpSnackType(); });
+      showToast(`SAMOSA & CHAI TAX! Each snack costs ${TRUMP_SNACK_TAX_COIN_LOSS} coins!`);
+      SoundFX.systemError();
     },
     spawnFakeNewsWave: () => {
       const realLane = Math.floor(Math.random() * laneCount);

@@ -745,15 +745,15 @@ window.OFFICERS = window.OFFICERS || [];
       pitch: 0.78,
       rate: 0.92,
       audio: {
-        slowdown: "AUDIO/officer1_slowdown.mp3",
-        wallhit:  "AUDIO/officer1_wallhit.mp3",
-        caught:   "AUDIO/officer1_caught.mp3",
-        rescue:   "AUDIO/officer1_rescue.mp3",
-        escaped:  "AUDIO/officer1_escaped.mp3",
-        rocket_turbo: "AUDIO/hawking_turbo.mp3",
-        gravity_well: "AUDIO/hawking_gravity.mp3",
-        mini_black_hole: "AUDIO/hawking_blackhole.mp3",
-        singularity_overdrive: "AUDIO/hawking_ult.mp3"
+        slowdown: "audio/hawking_track/Hawking_slow-down.mp3.mp3",
+        wallhit: "audio/hawking_track/Hawking_obstacles-hit.mp3.mp3",
+        caught: "audio/hawking_track/Hawking_black-hole.mp3.mp3",
+        rescue: "audio/hawking_track/Hawking_success.mp3.mp3",
+        escaped: "audio/hawking_track/Hawking_%20escape.mp3",
+        rocket_turbo: "audio/hawking_track/Hawking_rocket-turbo.mp3.mp3",
+        gravity_well: "audio/hawking_track/Hawking_gravity.mp3.mp3",
+        mini_black_hole: "audio/hawking_track/Hawking_black-hole.mp3.mp3",
+        singularity_overdrive: "audio/hawking_track/Hawking_singularity%20overdrive.mp3.mp3"
       },
       lines: {
         slowdown: "Activating rocket chair turbo soon.",

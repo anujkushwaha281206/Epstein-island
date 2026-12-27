@@ -48,6 +48,20 @@ function spawnFloatingText(x, y, text, color = "#f87171") {
 }
 
 function spawnObstaclePattern() {
+  if (easyModeActive) {
+    const startZ = MAX_VIEW_Z - 120;
+    for (let lane = 0; lane < laneCount; lane++) {
+      obstacles.push({
+        type: "bus",
+        lane,
+        z: startZ,
+        depth: 220,
+        color: lane % 2 === 0 ? "#eab308" : "#0284c7"
+      });
+    }
+    return;
+  }
+
   const roll = Math.random();
   const laneA = Math.floor(Math.random() * laneCount);
   const startZ = MAX_VIEW_Z - 120;
@@ -106,7 +120,15 @@ function spawnCoinLine() {
     .filter((laneIdx) => !obstacles.some((o) => o.lane === laneIdx && o.z < endZ + pad && o.z + o.depth > startZ - pad));
   if (clearLanes.length === 0) return;
   const lane = clearLanes[Math.floor(Math.random() * clearLanes.length)];
-  for (let i = 0; i < count; i++) coinItems.push({ lane, z: startZ + i * 95, y: 46, collected: false });
+  for (let i = 0; i < count; i++) {
+    coinItems.push({
+      lane,
+      z: startZ + i * 95,
+      y: 46,
+      collected: false,
+      snackType: trumpSnackTaxTimer > 0 ? chooseTrumpSnackType() : null
+    });
+  }
 }
 
 function updateHUD() {
@@ -124,6 +146,9 @@ function updateHUD() {
   if (billEffects.trafficAmbushRemaining > 0) {
     html += `<span class="badge" style="background:#dc2626;color:#fff;">🚗 AMBUSH ${Math.ceil(billEffects.trafficAmbushRemaining)}s</span>`;
   }
+  if (trumpSnackTaxTimer > 0) {
+    html += `<span class="badge" style="background:#b45309;color:#fff;">🥟 SNACK TAX ${Math.ceil(trumpSnackTaxTimer)}s</span>`;
+  }
   if (execOrderTimer > 0) {
     const orderLabels = {
       no_jump: "NO JUMP",
@@ -137,6 +162,9 @@ function updateHUD() {
     };
     const label = orderLabels[execOrderType] || "EXEC ORDER";
     html += `<span class="badge" style="background:#f97316;color:#fff;">${label} ${Math.ceil(execOrderTimer)}s</span>`;
+  }
+  if (princeControlScrambleTimer > 0) {
+    html += `<span class="badge" style="background:#64748b;color:#fff;">🔀 CONTROLS ${princeControlScrambleTimer.toFixed(1)}s</span>`;
   }
   if (redCarpetTimer > 0) {
     html += `<span class="badge" style="background:#dc2626;color:#fef08a;">📸 PAPARAZZI ${Math.ceil(redCarpetTimer)}s</span>`;
@@ -156,7 +184,7 @@ function updateHUD() {
     html = `<span class="badge" style="background:#a16207;color:#fef3c7;">5-LANE HIGHWAY</span>${html}`;
   }
   if (active && active.name === "Jeffrey" && jeffreyEffects.islandRemaining > 0) {
-    html = `<span class="badge" style="background:#0f766e;color:#ccfbf1;">ISLAND LANE ${jeffreyEffects.islandLane + 1} CLOSED</span>${html}`;
+    html = `<span class="badge" style="background:#0f766e;color:#ccfbf1;">ISLAND ROUTE OPEN - LANE ${jeffreyEffects.islandLane + 1}</span>${html}`;
   }
   const alertBanner = document.getElementById("abilityAlertBanner");
   const alertIcon = document.getElementById("abilityAlertIcon");

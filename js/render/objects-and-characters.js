@@ -1,5 +1,70 @@
 "use strict";
 
+let jeffreyRedactedBlurCanvas = null;
+
+function drawJeffreyRedactedLane(lane, opacity) {
+  const sourceCanvas = ctx.canvas;
+  if (!jeffreyRedactedBlurCanvas) jeffreyRedactedBlurCanvas = document.createElement("canvas");
+  if (jeffreyRedactedBlurCanvas.width !== sourceCanvas.width
+    || jeffreyRedactedBlurCanvas.height !== sourceCanvas.height) {
+    jeffreyRedactedBlurCanvas.width = sourceCanvas.width;
+    jeffreyRedactedBlurCanvas.height = sourceCanvas.height;
+  }
+
+  const blurContext = jeffreyRedactedBlurCanvas.getContext("2d");
+  blurContext.clearRect(0, 0, width, height);
+  blurContext.filter = `blur(${Math.max(8, width * 0.018)}px)`;
+  blurContext.drawImage(sourceCanvas, 0, 0, width, height);
+  blurContext.filter = "none";
+
+  const halfLane = LANE_WIDTH * 0.48;
+  const leftTop = project3D(laneToWorldX(lane) - halfLane, 0, MAX_VIEW_Z);
+  const rightTop = project3D(laneToWorldX(lane) + halfLane, 0, MAX_VIEW_Z);
+  const leftBottom = project3D(laneToWorldX(lane) - halfLane, 0, -80);
+  const rightBottom = project3D(laneToWorldX(lane) + halfLane, 0, -80);
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.beginPath();
+  ctx.moveTo(leftTop.x, leftTop.y);
+  ctx.lineTo(rightTop.x, rightTop.y);
+  ctx.lineTo(rightBottom.x, rightBottom.y);
+  ctx.lineTo(leftBottom.x, leftBottom.y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(jeffreyRedactedBlurCanvas, 0, 0, width, height);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.48)";
+  ctx.fillRect(0, 0, width, height);
+
+  for (const z of [1800, 1250, 700, 180]) {
+    const bandLeft = project3D(laneToWorldX(lane) - halfLane, 0, z);
+    const bandRight = project3D(laneToWorldX(lane) + halfLane, 0, z);
+    const bandHeight = Math.max(4, 18 * bandLeft.scale);
+    ctx.fillStyle = "rgba(2, 6, 23, 0.95)";
+    ctx.fillRect(bandLeft.x, bandLeft.y - bandHeight * 0.5, bandRight.x - bandLeft.x, bandHeight);
+    if (bandRight.x - bandLeft.x > 56) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `900 ${Math.max(6, 10 * bandLeft.scale)}px monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("[REDACTED]", (bandLeft.x + bandRight.x) * 0.5, bandLeft.y);
+    }
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = `rgba(251, 113, 133, ${opacity * 0.92})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(leftTop.x, leftTop.y);
+  ctx.lineTo(rightTop.x, rightTop.y);
+  ctx.lineTo(rightBottom.x, rightBottom.y);
+  ctx.lineTo(leftBottom.x, leftBottom.y);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawProp(p) {
   if (p.z < -40 || p.z > MAX_VIEW_Z) return;
   const base = project3D(p.x, 0, p.z);
@@ -653,7 +718,7 @@ function drawBillObstacle(o, cx, pF, scale) {
 
 function drawObstacle(o) {
   if (o.z > MAX_VIEW_Z || o.z + o.depth < -80) return;
-  const cx = laneToWorldX(o.lane);
+  const cx = laneWorldXAtZ(o.lane, o.z);
   const pF = project3D(cx, 0, o.z);
   const s = pF.scale;
   if (s <= 0.04) return;
@@ -863,7 +928,7 @@ function drawObstacle(o) {
     ctx.fillText("TEA", (cart.fTL.x + cart.fTR.x) * 0.5, cart.fTL.y + 42 * s);
     const pathEndLane = Math.max(0, Math.min(laneCount - 1, o.lane + (o.princeDirection || 1) * 0.5));
     const pathStart = project3D(cx, 14, o.z + 100);
-    const pathEnd = project3D(laneToWorldX(pathEndLane), 14, o.z + 320);
+    const pathEnd = project3D(laneWorldXAtZ(pathEndLane, o.z + 320), 14, o.z + 320);
     ctx.strokeStyle = "rgba(248, 250, 252, 0.78)";
     ctx.lineWidth = Math.max(1.5, 2 * s);
     ctx.setLineDash([5 * s, 5 * s]);
@@ -1056,7 +1121,7 @@ function drawObstacle(o) {
 
 function drawCoin(c) {
   if (c.z > MAX_VIEW_Z || c.z < -40) return;
-  const cx = laneToWorldX(c.lane);
+  const cx = laneWorldXAtZ(c.lane, c.z);
   const p = project3D(cx, c.y, c.z);
   const gP = project3D(cx, 0, c.z);
   const r = 18 * p.scale;
@@ -1066,6 +1131,56 @@ function drawCoin(c) {
   ctx.beginPath();
   ctx.ellipse(gP.x, gP.y, r * 0.72, r * 0.24, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (c.snackType) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (c.snackType === "samosa") {
+      ctx.fillStyle = "#d97706";
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = Math.max(1, 2 * p.scale);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.78, r * 0.58);
+      ctx.lineTo(-r * 0.78, r * 0.58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.arc(-r * 0.2, r * 0.25, Math.max(1, r * 0.06), 0, Math.PI * 2);
+      ctx.arc(r * 0.18, r * 0.05, Math.max(1, r * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = Math.max(1, 2 * p.scale);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.58, -r * 0.5);
+      ctx.lineTo(r * 0.52, -r * 0.5);
+      ctx.lineTo(r * 0.4, r * 0.62);
+      ctx.lineTo(-r * 0.42, r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#92400e";
+      ctx.lineWidth = Math.max(2, r * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.48, -r * 0.12);
+      ctx.lineTo(r * 0.44, -r * 0.12);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r * 0.6, 0, r * 0.24, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fff";
+    ctx.font = `900 ${Math.max(7, 9 * p.scale)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText(c.snackType === "samosa" ? "SAMOSA" : "CHAI", 0, r * 0.72);
+    ctx.restore();
+    return;
+  }
 
   const spin = Math.cos(runTime * 5.2 + c.z * 0.03);
   const thick = Math.abs(spin);
@@ -1093,7 +1208,7 @@ function drawCoin(c) {
 function drawPowerup(pw) {
   if (pw.z > MAX_VIEW_Z || pw.z < -40) return;
   const bob = Math.sin(runTime * 6 + pw.z * 0.02) * 14;
-  const p = project3D(laneToWorldX(pw.lane), 52 + bob, pw.z);
+  const p = project3D(laneWorldXAtZ(pw.lane, pw.z), 52 + bob, pw.z);
   const r = 24 * p.scale;
   if (r < 3) return;
   ctx.save(); ctx.translate(p.x, p.y);
@@ -1107,7 +1222,7 @@ function drawPowerup(pw) {
 }
 
 function drawPlayer() {
-  const worldX = laneToWorldX(player.visualLane);
+  const worldX = laneWorldXAtZ(player.visualLane, PLAYER_Z);
   const p = project3D(worldX, player.y, PLAYER_Z);
   const gP = project3D(worldX, 0, PLAYER_Z);
   const s = p.scale;
@@ -1244,7 +1359,7 @@ function drawChaser() {
     const ease = 1 - Math.pow(1 - splitT, 3);
     castState.targetLane.forEach((tLane) => {
       const curLane = guard.visualLane + (tLane - guard.visualLane) * ease;
-      const cloneX = laneToWorldX(curLane);
+      const cloneX = laneWorldXAtZ(curLane, guard.z);
       const cP = project3D(cloneX, 0, guard.z);
       const cG = project3D(cloneX, 0, guard.z);
       const cs = Math.min(1.06, cP.scale * 0.92);
@@ -1259,7 +1374,7 @@ function drawChaser() {
     return;
   }
 
-  const worldX = laneToWorldX(guard.visualLane);
+  const worldX = laneWorldXAtZ(guard.visualLane, guard.z);
   const p = project3D(worldX, guard.y, guard.z);
   const gP = project3D(worldX, 0, guard.z);
   const bob = (guard.isJumping || guard.isSliding) ? 0 : Math.abs(Math.sin(player.runPhase)) * 10 * p.scale;
@@ -1349,10 +1464,10 @@ function drawJeffreyEffects() {
     "Bill Gates": "#38bdf8",
     "Prince Andrew": "#ef4444"
   };
-  const drawOfficerCameo = (name, lane, z, castTimer, castDuration, alpha = 1) => {
+  const drawOfficerCameo = (name, lane, z, castTimer, castDuration, alpha = 1, targetLane = lane) => {
     const entry = chaserRegistry.find((officer) => officer.name === name);
     const profile = JEFFREY_CAMEO_PROFILES[name];
-    const point = project3D(laneToWorldX(lane), 0, z);
+    const point = project3D(laneWorldXAtZ(lane, z), 0, z);
     const scale = Math.min(0.98, point.scale * 0.88);
     if (!entry || typeof entry.renderChaser !== "function" || !profile) {
       drawSilhouette(point.x, point.y, 54 * scale, cameoColors[name] || "#facc15", name.toUpperCase());
@@ -1363,7 +1478,7 @@ function drawJeffreyEffects() {
       type: profile.castType,
       timer: Math.max(0, castTimer),
       duration: Math.max(0.25, castDuration),
-      targetLane: lane
+      targetLane
     };
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1395,14 +1510,50 @@ function drawJeffreyEffects() {
     ctx.restore();
     return point;
   };
+  if (jeffreyEffects.islandRemaining > 0 && jeffreyEffects.islandLane >= 0) {
+    const side = jeffreyEffects.islandLane === 0 ? -1 : 1;
+    const islandX = laneToWorldX(jeffreyEffects.islandLane) + side * LANE_WIDTH * 1.85;
+    const palm = project3D(islandX, 0, 860);
+    const palmScale = Math.max(0.7, palm.scale * 1.5);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, jeffreyEffects.islandRemaining / 0.45);
+    ctx.translate(palm.x, palm.y);
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 6 * palmScale;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-6 * palmScale, -30 * palmScale, 2 * palmScale, -62 * palmScale);
+    ctx.stroke();
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 5 * palmScale;
+    for (let frond = 0; frond < 6; frond++) {
+      const angle = -Math.PI * 0.96 + frond * Math.PI * 0.29 + Math.sin(runTime * 2.6) * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(2 * palmScale, -60 * palmScale);
+      ctx.quadraticCurveTo(
+        Math.cos(angle) * 28 * palmScale,
+        -60 * palmScale + Math.sin(angle) * 14 * palmScale,
+        Math.cos(angle) * 42 * palmScale,
+        -60 * palmScale + Math.sin(angle) * 24 * palmScale
+      );
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(0, -62 * palmScale, 5 * palmScale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   if (jeffreyEffects.cameo) {
     const cameo = jeffreyEffects.cameo;
     const progress = Math.min(1, cameo.timer / cameo.duration);
     const entrance = Math.min(1, cameo.timer / (cameo.entranceDuration || 0.55));
     const easedEntrance = entrance * entrance * (3 - 2 * entrance);
-    const z = MAX_VIEW_Z - 90 - easedEntrance * (MAX_VIEW_Z - 90 - PLAYER_Z - 440);
+    const entranceStartZ = GUARD_NORMAL_Z - 20;
+    const entranceEndZ = PLAYER_Z + 260;
+    const z = entranceStartZ + (entranceEndZ - entranceStartZ) * easedEntrance;
     const color = cameoColors[cameo.name] || "#facc15";
-    const point = project3D(laneToWorldX(cameo.lane), 0, z);
+    const point = project3D(laneWorldXAtZ(cameo.lane, z), 0, z);
     const fade = Math.min(1, cameo.timer / 0.12, (1 - progress) * 5);
     ctx.save();
     ctx.globalAlpha = fade;
@@ -1412,10 +1563,11 @@ function drawJeffreyEffects() {
       z,
       cameo.timer - (cameo.entranceDuration || 0.55),
       cameo.duration - (cameo.entranceDuration || 0.55),
-      fade
+      fade,
+      cameo.targetLane
     );
-    const attackStart = project3D(laneToWorldX(cameo.lane), 72, z);
-    const attackEnd = project3D(laneToWorldX(cameo.lane), 4, PLAYER_Z - 50);
+    const attackStart = project3D(laneWorldXAtZ(cameo.lane, z), 72, z);
+    const attackEnd = project3D(laneWorldXAtZ(cameo.targetLane, MAX_VIEW_Z - 50), 4, MAX_VIEW_Z - 50);
     const attackPulse = 0.45 + Math.abs(Math.sin(runTime * 15)) * 0.55;
     ctx.strokeStyle = color;
     ctx.shadowColor = color;
@@ -1481,24 +1633,10 @@ function drawJeffreyEffects() {
 
   if (jeffreyEffects.redactedRemaining > 0) {
     const fade = Math.min(1, jeffreyEffects.redactedRemaining / 0.3);
-    ctx.save();
-    ctx.globalAlpha = fade;
-    for (let index = 0; index < 4; index++) {
-      const x = (index + 0.5) * width / 4 + Math.sin(runTime * 8 + index) * 14;
-      const y = height - 66 - (index % 2) * 22;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(Math.sin(runTime * 5 + index) * 0.07);
-      ctx.fillStyle = "#020617";
-      ctx.fillRect(-58, -9, 116, 18);
-      ctx.fillStyle = "#f8fafc";
-      ctx.font = "900 10px monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("[REDACTED]", 0, 0);
-      ctx.restore();
-    }
-    ctx.restore();
+    const redactedLane = jeffreyEffects.redactedFolder
+      ? jeffreyEffects.redactedFolder.lane
+      : player.lane;
+    drawJeffreyRedactedLane(redactedLane, fade);
   }
 
   if (jeffreyEffects.jet) {
@@ -1549,7 +1687,7 @@ function drawJeffreyEffects() {
     const progress = lunge.timer / lunge.duration;
     const missZ = PLAYER_Z + 90;
     const z = MAX_VIEW_Z - progress * (MAX_VIEW_Z - missZ);
-    const point = project3D(laneToWorldX(lunge.lane), 34, z);
+    const point = project3D(laneWorldXAtZ(lunge.lane, z), 34, z);
     const scale = Math.max(0.35, point.scale);
     const color = index % 2 ? "#2563eb" : "#1d4ed8";
     const tumble = Math.max(0, (progress - 0.68) / 0.32);
@@ -1610,7 +1748,7 @@ function drawJeffreyEffects() {
         2.6,
         0.94
       );
-      const target = project3D(laneToWorldX(targetLane), 5, PLAYER_Z + 80);
+      const target = project3D(laneWorldXAtZ(targetLane, PLAYER_Z + 80), 5, PLAYER_Z + 80);
       ctx.save();
       ctx.globalAlpha = 0.45 + Math.abs(Math.sin(runTime * 8 + index)) * 0.35;
       ctx.strokeStyle = colors[index];

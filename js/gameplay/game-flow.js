@@ -3,9 +3,10 @@
 /*********************************************************************
  * 9. GAME FLOW
  *********************************************************************/
-function resetRun() {
+function resetRun(easyMode = false) {
   stopAllCutscenes();
   resetBillEffects();
+  easyModeActive = easyMode;
   setLaneCount(3);
   abilitiesUsedCount = 0;
   resetJeffreyEffects();
@@ -30,6 +31,7 @@ function resetRun() {
   execOrderTimer = 0;
   execOrderMaxDuration = 4.5;
   execOrderType = null;
+  trumpSnackTaxTimer = 0;
   redCarpetTimer = 0;
   redCarpetLane = -1;
   paparazziExposure = 0;
@@ -43,6 +45,8 @@ function resetRun() {
   princeAlibiTetherActive = false;
   princeFlashRemaining = 0;
   princeAfterimageRemaining = 0;
+  princeControlScrambleTimer = 0;
+  princeControlScrambleMap = { left: "left", right: "right", jump: "jump", slide: "slide" };
   ultCharge = 0;
   ultActive = false;
   ultTimer = 0;
@@ -94,21 +98,28 @@ function resetRun() {
   updateHUD();
 }
 
-function startGame() {
+function startGame(easyMode = false) {
   devHacks.godMode = false;
   devHacks.infiniteCoins = false;
   devHacks.timeScale = 1;
+  const loader = window.audioPriorityLoader;
+  const selectedChaser = getActiveChaser();
+  if (loader) {
+    loader.unlock();
+    if (selectedChaser) loader.prioritizeCharacter(selectedChaser.name);
+  }
   document.getElementById("devGodMode").checked = false;
   document.getElementById("devInfiniteCoins").checked = false;
   document.getElementById("devTimeScale").value = "1";
   document.getElementById("devSpeedValue").textContent = "1.0x";
-  resetRun();
+  resetRun(easyMode);
   gameState = STATE.PLAYING;
   startScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   miniEventScreen.classList.add("hidden");
   gameOverScreen.classList.add("hidden");
   hudOverlay.classList.remove("hidden");
+  if (easyModeActive) showToast("JEFF'S SLOW-MO MODE: BUSES IN EVERY LANE!");
 }
 
 function togglePause() {
@@ -124,6 +135,7 @@ function togglePause() {
 function returnToMainMenu() {
   stopAllCutscenes();
   gameState = STATE.START;
+  easyModeActive = false;
   pauseScreen.classList.add("hidden");
   miniEventScreen.classList.add("hidden");
   gameOverScreen.classList.add("hidden");
@@ -277,12 +289,14 @@ function triggerGameOver(caughtReason, cutsceneVariant) {
   const jokeBanner = document.getElementById("overJokeBanner");
 
   const reasonMessage = typeof caughtReason === "string" ? caughtReason.trim() : "";
-  document.getElementById("caughtMessage").textContent = reasonMessage || (active.caughtMessage
-    ? active.caughtMessage(Math.floor(distance))
-    : `${active.name} caught up to you at ${Math.floor(distance)}m!`);
+  document.getElementById("caughtMessage").textContent = reasonMessage || (easyModeActive
+    ? "There is no easy mode in real life."
+    : active.caughtMessage
+      ? active.caughtMessage(Math.floor(distance))
+      : `${active.name} caught up to you at ${Math.floor(distance)}m!`);
 
   if (active.jokeBanner && jokeBanner) {
-    jokeBanner.className = "";
+    jokeBanner.className = active.name === "Trump" ? "animate-shake" : "";
     jokeBanner.textContent = active.jokeBanner.text;
     jokeBanner.style.background = active.jokeBanner.background;
     jokeBanner.style.border = active.jokeBanner.border;

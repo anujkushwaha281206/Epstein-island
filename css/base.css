@@ -85,6 +85,7 @@ canvas#gameCanvas.bill-corruption-filter { filter: invert(1); }
   background: rgba(30, 41, 59, 0.92);
   border-color: rgba(255, 255, 255, 0.2);
 }
+.easy-mode-note { font-size: 9px; opacity: 0.72; white-space: nowrap; }
 .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 12px; }
 .btn-icon { padding: 9px; border-radius: 14px; min-width: 38px; }
 .w-full { width: 100%; }

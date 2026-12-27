@@ -327,10 +327,10 @@ window.OFFICERS = window.OFFICERS || [];
       cooldownMin: 13,
       cooldownMax: 17,
       canUse: () => laneCount === 5,
-      announce: "Jeffrey is turning an outer lane into an island!",
-      voiceLine: "The highway is about to get tropical.",
+      announce: "An outer lane is bending toward a tropical island!",
+      voiceLine: "There's a detour to the island.",
       onStart: (ctx) => {
-        const outerLanes = [0, laneCount - 1].filter((lane) => lane !== ctx.playerLane);
+        const outerLanes = [0, laneCount - 1];
         const targetLane = outerLanes[Math.floor(Math.random() * outerLanes.length)];
         ctx.startAbilityCast("jeffrey_island", 1.6, targetLane, () => {
           ctx.spawnIslandLane(targetLane, 4.5);

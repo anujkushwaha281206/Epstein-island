@@ -12,6 +12,7 @@ const STATE = {
 };
 
 let gameState = STATE.START;
+let easyModeActive = false;
 let width = window.innerWidth;
 let height = window.innerHeight;
 let dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -66,6 +67,19 @@ function laneCenterIndex() {
 
 function laneToWorldX(lane) {
   return (lane - laneCenterIndex()) * LANE_WIDTH;
+}
+
+function laneWorldXAtZ(lane, z) {
+  const worldX = laneToWorldX(lane);
+  if (jeffreyEffects.islandRemaining <= 0) return worldX;
+
+  const laneInfluence = Math.max(0, 1 - Math.abs(lane - jeffreyEffects.islandLane));
+  if (laneInfluence === 0) return worldX;
+  const progress = Math.min(1, Math.max(0, (MAX_VIEW_Z - z) / (MAX_VIEW_Z + 80)));
+  const eased = progress * progress * (3 - 2 * progress);
+  const side = jeffreyEffects.islandLane === 0 ? -1 : 1;
+  const routeFade = Math.min(1, jeffreyEffects.islandRemaining / 0.45);
+  return worldX + side * LANE_WIDTH * 0.78 * eased * laneInfluence * routeFade;
 }
 
 function setLaneCount(count) {
@@ -137,6 +151,9 @@ let execOrderMaxDuration = 4.5;
 let execOrderType = null;
 let execOrderLane = 1;
 let execOrderTick = 0;
+const TRUMP_SNACK_TAX_DURATION = 5;
+const TRUMP_SNACK_TAX_COIN_LOSS = 5;
+let trumpSnackTaxTimer = 0;
 let redCarpetTimer = 0;
 let redCarpetLane = -1;
 let paparazziExposure = 0;
@@ -152,6 +169,8 @@ let princeAlibiPinTimer = 0;
 let princeAlibiTetherActive = false;
 let princeFlashRemaining = 0;
 let princeAfterimageRemaining = 0;
+let princeControlScrambleTimer = 0;
+let princeControlScrambleMap = { left: "left", right: "right", jump: "jump", slide: "slide" };
 
 // Ultimate Ability states
 let ultCharge = 0;

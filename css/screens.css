@@ -13,7 +13,6 @@
 .overlay-over { z-index: 40; background: rgba(2, 6, 23, 0.78); }
 .overlay-modal { z-index: 50; background: rgba(2, 6, 23, 0.84); }
 .developer-entry, .developer-key-hint { display: none !important; }
-#openShopFromStart { grid-column: 1 / -1; }
 
 /* Non-blocking left-side Dev sidebar */
 #settingsModal.overlay-sidebar {

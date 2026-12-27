@@ -569,9 +569,9 @@ window.OFFICERS = window.OFFICERS || [];
           if (typeof ctx.setPrinceAlibiPin === "function") ctx.setPrinceAlibiPin(ctx.playerLane, 2.5);
         }),
       makeAbility("bouncing_footman", "Bouncing Footman", "FOOTMAN", "🛒", "#94a3b8", 12, 17,
-        "Prince Andrew summoned a bouncing tea-cart footman!", "The footman is coming through.",
+        "Prince Andrew's Bouncing Footman scrambled your controls!", "Your controls are scrambled!",
         "footman_cast", 1.8, (ctx) => {
-          obstacles.push({ type: "barrier", lane: 1, z: MAX_VIEW_Z - 300, depth: 35, color: "#64748b", abilityEffect: true, princeFootman: true, princeDirection: 1 });
+          ctx.scramblePrinceControls(2);
         }),
       makeAbility("paparazzi_flash", "Paparazzi Flashbulb", "PAPARAZZI", "📸", "#ef4444", 11, 15,
         "Paparazzi bulbs are firing!", "Smile for the cameras.",

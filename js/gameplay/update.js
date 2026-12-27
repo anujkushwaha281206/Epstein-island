@@ -551,6 +551,12 @@ function update(dt) {
       }
     }
   }
+  if (princeControlScrambleTimer > 0) {
+    princeControlScrambleTimer = Math.max(0, princeControlScrambleTimer - dt);
+  }
+  if (trumpSnackTaxTimer > 0) {
+    trumpSnackTaxTimer = Math.max(0, trumpSnackTaxTimer - dt);
+  }
   if (redCarpetTimer > 0) redCarpetTimer = Math.max(0, redCarpetTimer - dt);
   if (princeRoyalLockTimer > 0) princeRoyalLockTimer = Math.max(0, princeRoyalLockTimer - dt);
   if (princeRoyalLockTimer === 0) princeRoyalLockLane = -1;
@@ -627,8 +633,8 @@ function update(dt) {
           if (relayIndex !== jeffreyEffects.ultRelayIndex) {
             jeffreyEffects.ultRelayIndex = relayIndex;
             const relayName = ["Hawking", "Trump", "Bill Gates", "Prince Andrew"][relayIndex];
-            const relayLane = Math.floor(Math.random() * laneCount);
-            startJeffreyCameoAttack(relayName, relayLane, 3);
+            const relayTargetLane = Math.floor(Math.random() * laneCount);
+            startJeffreyCameoAttack(relayName, chooseJeffreyCameoLane(), relayTargetLane, 3);
             showToast(`${relayName.toUpperCase()} ROLL-CALL ATTACK!`);
           }
           jeffreyEffects.ultAttackTimer -= dt;
@@ -1042,9 +1048,11 @@ function update(dt) {
     const isJeffreyUlt = active && active.name === "Jeffrey" && ultActive;
     const isBillCorruption = active && active.name === "Bill Gates" && billEffects.corruptionRemaining > 0;
     if (!isTrumpUltAll && !isBillUlt && !isPrinceUlt && !isJeffreyUlt && !isBillCorruption) spawnObstaclePattern();
-    spawnTimer = isBoss
-      ? Math.max(0.32, 1.6 * Math.pow(0.95, runTime / 5))
-      : Math.max(0.85, 1.65 - runTime * 0.01);
+    spawnTimer = easyModeActive
+      ? 0.9
+      : isBoss
+        ? Math.max(0.32, 1.6 * Math.pow(0.95, runTime / 5))
+        : Math.max(0.85, 1.65 - runTime * 0.01);
   }
   coinSpawnTimer -= dt;
   if (coinSpawnTimer <= 0) {
@@ -1164,9 +1172,25 @@ function update(dt) {
     }
 
     if (!c.collected && Math.abs(c.z - PLAYER_Z) < 65 && Math.abs(player.visualLane - c.lane) < 0.58) {
-      c.collected = true; coins++; score += 25; SoundFX.coin();
       const pt = project3D(laneToWorldX(c.lane), c.y, c.z);
-      spawnParticles(pt.x, pt.y, "#facc15", 7);
+      c.collected = true;
+      if (c.snackType) {
+        const loss = Math.min(coins, TRUMP_SNACK_TAX_COIN_LOSS);
+        coins -= loss;
+        SoundFX.systemError();
+        spawnParticles(pt.x, pt.y, "#f97316", 8);
+        if (loss > 0) {
+          spawnFloatingText(pt.x, pt.y - 30, `-${loss} Coins`, "#fb7185");
+          showToast(`${c.snackType.toUpperCase()} TAX! -${loss} COINS`);
+        } else {
+          showToast("SNACK TAX! No coins left to take.");
+        }
+      } else {
+        coins++;
+        score += 25;
+        SoundFX.coin();
+        spawnParticles(pt.x, pt.y, "#facc15", 7);
+      }
     }
     if (c.collected || c.z < -80) coinItems.splice(i, 1);
   }
